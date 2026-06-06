@@ -1,0 +1,42 @@
+{
+  "app": {
+    "name": "MyReactApp",
+    "version": "1.0.0",
+    "environment": "development"
+  },
+  "api": {
+    "baseURL": "https://192.168.1.49",
+    "version": "v1",
+    "timeout": 10000,
+    "retries": 3,
+    "endpoints": {
+      "auth": "/api/V1/Authentication/Token",
+      "dashboard": "/api/v1/Dashboard/GetDashboardSummary",
+      "getusers": "/api/v1/User/GetUsers"
+    }
+  },
+  "server": {
+    "host": "localhost",
+    "port": 3000,
+    "protocol": "http",
+    "cors": {
+      "enabled": true,
+      "origins": ["http://localhost:3000", "https://myapp.com"]
+    }
+  },
+  "auth": {
+    "tokenKey": "auth_token",
+    "refreshTokenKey": "refresh_token",
+    "tokenExpiry": 3600,
+    "strategy": "jwt"
+  },
+  "modules": {
+    "users":{"enabled":true, "trackingId":"UA-XXXXXXX-X"},
+    "dashboard":{"enabled":true, "trackingId":"UA-XXXXXXX-Y"}
+  },
+  "logging": {
+    "level": "info",
+    "enabled": true,
+    "format": "json"
+  }
+}
