@@ -5,8 +5,9 @@ function NavBar() {
     const [isOpen, setIsOpen] = useState(true)
 
     const links = [
-        { label: 'Dashboard',    to: '/dashboard',    color: 'text-blue-400' },
-        { label: 'Resume',  to: '/resume',  color: 'text-blue-400' },
+        { label: 'Dashboard',    to: '/Ats/dashboard',    color: 'text-blue-400' },
+        { label: 'Users',        to: '/Ats/users', color:'text-blue-400' },
+        { label: 'Resume',       to: '/resume',         color: 'text-blue-400' },
         { label: 'Parser',  to: '/parser',  color: 'text-green-400' },
         { label: 'About',   to: '/about',   color: 'text-yellow-400' },
         { label: 'Contact', to: '/contact', color: 'text-yellow-400' },

@@ -70,7 +70,7 @@ function LoginSignup(){
 
     useEffect(() => {
         if(loggedIn) {
-            navigate('/dashboard')
+            navigate('/Ats/dashboard')
         }
     }, [loggedIn, navigate])
 

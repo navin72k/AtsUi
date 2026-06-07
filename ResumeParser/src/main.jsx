@@ -4,14 +4,16 @@ import { createBrowserRouter, createRoutesFromElements, Route, RouterProvider } 
 import MainMenu from './Components/MainMenu/MainMenu'
 import Dashboard from './Components/Dashboard/Dashboard'
 import LoginSignup from './Components/LoginSignup'
+import Getusers from './Components/Users/User'
 import './index.css'
 
 const router = createBrowserRouter(createRoutesFromElements(
   <>
     <Route path='/' element={<LoginSignup />} />
     <Route path='/login' element={<LoginSignup />} />
-    <Route path='/dashboard' element={<MainMenu />}>
-      <Route index element={<Dashboard />} />
+    <Route path='Ats' element={<MainMenu />}>
+      <Route path='dashboard' element={<Dashboard />} />
+      <Route path='users' element={<Getusers />} />
     </Route>
   </>
 ))

@@ -47,13 +47,11 @@ function Dashboard(){
         .catch(err => console.error("Error fetching dashboard data:", err))
     
     }, [navigate])
-
-    console.log("Dashboard Data in component:", dashboardData);
     return(
     <>
     <div>
-        <div className='flex max-h-80 bg-blue-50 shadow-lg '>
-            <div className='justify-right items-center max-h-60 w-full px-4 py-2 relative shadow-lg bg-blue-100 rounded-md m-4'>
+        <div className='flex flex-col md:flex-row  bg-blue-50 shadow-lg '>
+            <div className='justify-right items-center max-h-60  w-full px-4 py-2 relative shadow-lg bg-blue-100 rounded-md m-4'>
                 <div className='text-2xl font-bold items-center text-center rounded-s-lg'>
                     Candidate Summary
                 </div>
