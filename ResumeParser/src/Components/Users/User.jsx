@@ -85,9 +85,9 @@ function GetUserData(){
           <p className="text-sm text-slate-800 mt-1 ml-10">{userData.length} member{userData.length !== 1 ? "s" : ""} found</p>
         </div>
         <div className="flex items-center justify-end flex-1 p-1">
-          <input type="text" className="border-1 bg-white rounded-lg h-8 mr-2" placeholder=""/>
-          <button className="h-8 w-12 mr-2">{searchlogo}</button>
-          <button className="bg-purple-700 h-8 w-12 rounded-2xl text-white gap-2">Add</button>
+          <input type="text" className="border-none bg-white rounded-lg h-8 mr-2" placeholder=""/>
+          <img src={searchlogo} alt="Search" className="h-8 w-8 cursor-pointer hover:active:scale-95 transition-all duration-150"/>
+          <button className="bg-purple-700 h-8 w-12 rounded-2xl text-white gap-2 cursor-pointer hover:bg-purple-500 hover:scale-105 active:scale-95 transition-all duration-150">Add</button>
         </div>
       </div>
 
