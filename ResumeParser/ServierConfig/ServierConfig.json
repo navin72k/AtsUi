@@ -12,7 +12,8 @@
     "endpoints": {
       "auth": "/api/V1/Authentication/Token",
       "dashboard": "/api/v1/Dashboard/GetDashboardSummary",
-      "getusers": "/api/v1/User/GetUsers"
+      "getusers": "/api/v1/User/GetUsers",
+      "listItemByType":"/api/v1/BaseList/ListByListType"
     }
   },
   "server": {
