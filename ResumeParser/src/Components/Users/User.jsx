@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom"
 import axios from "axios"
 import ServerConfig from "../../../ServierConfig/ServierConfig.json"
 import UserCard from "../Reuseble/UserCard" // adjust path as needed
+import searchlogo from "../../assets/search.png"
 
 function GetUserData(){
     const[userData,setUserData]=useState([])
@@ -78,10 +79,17 @@ function GetUserData(){
     <div className="min-h-screen bg-slate-50 px-3 py-3">
 
       {/* Page header */}
-     {/*<div className="mb-8">
-        <h1 className="text-2xl font-bold text-slate-800">Users</h1>
-        <p className="text-sm text-slate-400 mt-1">{userData.length} member{userData.length !== 1 ? "s" : ""} found</p>
-      </div>*/}
+     <div className="flex bg-blue-300 w-full">
+        <div className="flex justify-center p-1">
+          <h1 className="text-2xl font-bold text-slate-800 gap-2">Users</h1>
+          <p className="text-sm text-slate-800 mt-1 ml-10">{userData.length} member{userData.length !== 1 ? "s" : ""} found</p>
+        </div>
+        <div className="flex items-center justify-end flex-1 p-1">
+          <input type="text" className="border-1 bg-white rounded-lg h-8 mr-2" placeholder=""/>
+          <button className="h-8 w-12 mr-2">{searchlogo}</button>
+          <button className="bg-purple-700 h-8 w-12 rounded-2xl text-white gap-2">Add</button>
+        </div>
+      </div>
 
       {/* Responsive card grid — 1 col → 2 col → 3 col → 4 col */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
