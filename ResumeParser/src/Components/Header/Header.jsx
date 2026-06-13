@@ -24,7 +24,7 @@ function Header({ onMenuToggle }) {  // ← accept prop
     }
 
     return (
-        <div className='min-h-[50px] bg-grey-500 shadow-xl'>
+        <div className='min-h-[50px] bg-grey-500  shadow-2xl'>
             <div className='flex justify-between items-center w-full px-4 py-2 relative'>
                 
                 {/* Hamburger — only on mobile */}

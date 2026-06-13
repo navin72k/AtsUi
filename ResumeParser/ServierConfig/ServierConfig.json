@@ -13,6 +13,7 @@
       "auth": "/api/V1/Authentication/Token",
       "dashboard": "/api/v1/Dashboard/GetDashboardSummary",
       "getusers": "/api/v1/User/GetUsers",
+      "adduser":"/api/v1/User/AddUser",
       "listItemByType":"/api/v1/BaseList/ListByListType"
     }
   },

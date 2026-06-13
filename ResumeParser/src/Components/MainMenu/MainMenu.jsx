@@ -5,6 +5,7 @@ import Footer from '../Footer/Footer';
 import Header from '../Header/Header';
 import Dashoboard from '../Dashboard/Dashboard';
 import Getusers from '../Users/User'
+import addUser from '../Users/AddUser'
 function MainMenu(){
      const [navOpen, setNavOpen] = useState(false)
     return(
@@ -28,7 +29,7 @@ function MainMenu(){
             </div>
             <div className='flex flex-col flex-1 min-h-0 overflow-hidden w-full'>
                 <Header onMenuToggle={() => setNavOpen(!navOpen)} />
-                <main className='flex-1 overflow-y-auto p-4 bg-blue-100'>
+                <main className='flex-1 overflow-y-auto bg-blue-50'>
                     <Outlet/>
                 </main>
                 <Footer/>
