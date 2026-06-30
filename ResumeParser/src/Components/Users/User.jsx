@@ -4,11 +4,13 @@ import axios from "axios"
 import ServerConfig from "../../../ServierConfig/ServierConfig.json"
 import UserCard from "../Reuseble/UserCard" // adjust path as needed
 import searchlogo from "../../assets/search.png"
+import { useToast, ToastContainer } from '../Reuseble/Toast'
 
 function GetUserData(){
-    const[userData,setUserData]=useState([])
+  const[userData,setUserData]=useState([])
   const [loading, setLoading]   = useState(true)
   const [error, setError]       = useState(null)
+  const { toasts, removeToast, toast } = useToast()
   const navigate = useNavigate()
     useEffect(()=>{
         const token=localStorage.getItem('token')
@@ -16,6 +18,7 @@ function GetUserData(){
         const expiryMinutes=localStorage.getItem('expiryMinutes')
     // ── 1. No token → redirect ───────────────────────────────────────────
     if (!token) {
+      toast.error('Session Expired')
       navigate("/login")
       return
     }
@@ -28,6 +31,7 @@ function GetUserData(){
         ;["token", "expiryAt", "expiryMinutes", "loginTime"].forEach(
           (key) => localStorage.removeItem(key)
         )
+        toast.error('Session Expired')
         navigate("/login")
         return
       }
@@ -44,8 +48,8 @@ function GetUserData(){
         setUserData(data)
       })
       .catch((err) => {
-        console.error("Error fetching user data:", err)
         setError("Failed to load users. Please try again.")
+        toast.error(error,err)
       })
       .finally(() => setLoading(false))
   }, [navigate])
@@ -76,10 +80,55 @@ function GetUserData(){
   const addUsers=()=>{
     navigate('/Ats/AddUser')
   }
+  const onEditRec=(data)=>{
+    const token=localStorage.getItem('token')
+    const expiryAt=localStorage.getItem('expiryAt')
+    const expiryMinutes=localStorage.getItem('expiryMinutes')
+    // ── 1. No token → redirect ───────────────────────────────────────────
+    if (!token) {
+      toast.error('Session Expired')
+      navigate("/login")
+      return
+    }
+
+    // ── 2. Token expired → clear & redirect ─────────────────────────────
+    if (expiryAt) {
+      const isExpired = Date.now() > new Date(expiryAt).getTime()
+      if (isExpired) {
+        console.warn("Token expired, logging out...")
+        ;["token", "expiryAt", "expiryMinutes", "loginTime"].forEach(
+          (key) => localStorage.removeItem(key)
+        )
+        toast.error('Session Expired')
+        navigate("/login")
+        return
+      }
+    }
+    axios.get(ServerConfig.api.baseURL+ServerConfig.api.endpoints.UserById,{
+      headers:{Authorization:`Bearer ${token}`},
+      params:{
+        id:data.id
+      }
+    }).then((res)=>{
+        setLoading(true)
+        const fetchedData = Array.isArray(res.data) ? res.data[0] : res.data
+        // 2. Strict Check: Ensure it exists AND has real data (not just nulls/zeros)
+        const isValidUser = fetchedData && 
+                            fetchedData.id !== 0 && 
+                            fetchedData.emailId !== null;
+        if (isValidUser) {
+          navigate('/Ats/EditUser', { state: { userData: fetchedData } })
+        }
+           toast.error('Failed to get data')
+    })
+    .catch(err => {
+            toast.error(err.response?.data || err.message || 'Failed to get user data.')
+        }).finally(() => setLoading(false))
+  }
   // ── Grid of cards ──────────────────────────────────────────────────────
   return (
     <div className="min-h-screen  bg-blue-50 px-3 py-3">
-
+       <ToastContainer toasts={toasts} removeToast={removeToast} />
       {/* Page header */}
      <div className="flex bg-blue-300 w-full">
         <div className="flex justify-center p-1">
@@ -99,7 +148,7 @@ function GetUserData(){
           <UserCard
             key={user.id ?? user.emailId ?? index}
             data={user}
-            onEdit={(u) => console.log("Edit", u)}
+            onEdit={(u) => onEditRec(u)}
             onMessage={(u) => console.log("Message", u)}
           />
         ))}

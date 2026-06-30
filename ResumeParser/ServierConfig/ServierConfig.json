@@ -5,7 +5,7 @@
     "environment": "development"
   },
   "api": {
-    "baseURL": "https://192.168.1.38",
+    "baseURL": "https://192.168.1.53",
     "version": "v1",
     "timeout": 10000,
     "retries": 3,
@@ -15,7 +15,10 @@
       "getusers": "/api/v1/User/GetUsers",
       "adduser":"/api/v1/User/AddUser",
       "listItemByType":"/api/v1/BaseList/ListByListType",
-      "Registration":"/api/V1/Authentication/RegisterCandidate"
+      "Registration":"/api/V1/Authentication/RegisterCandidate",
+      "CompanyList":"/api/v1/BaseList/CompanyList",
+      "UserById":"/api/v1/User/GetUserById",
+      "EditUser":"/api/v1/User/UpdateUser"
     }
   },
   "server": {
