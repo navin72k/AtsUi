@@ -1,8 +1,11 @@
-import { useMemo,useState } from "react";
+import { useMemo, useState, useEffect } from "react";
+import axios from "axios";
+import ServerConfig from "../../../ServierConfig/ServierConfig.json"; // adjust path to your actual config
 import maleImg from "../../assets/MaleUser.png";
 import femaleImg from "../../assets/FemaleUser.png";
 import userlogin from "../../assets/UserLogin.png";
-import axios from "axios";
+import { useToast, ToastContainer } from '../Reuseble/Toast'
+import { useAuthGuard } from "../Reuseble/UserAuthGuard";
 /**
  * UserCard — Shareable user profile card (Tailwind styled).
  *
@@ -16,10 +19,27 @@ import axios from "axios";
  * @param {string|number} [props.data.userRole]
  * @param {string}        [props.data.avatarUrl]  Optional custom avatar URL
  * @param {Function}      [props.onEdit]
- * @param {Function}      [props.onMessage]
+ * @param {Function}      [props.onDelete]
  */
-function UserCard({ data, onEdit, onMessage }) {
-    const [userRole,setuserRole]=useState([])
+function UserCard({ data, onEdit, onDelete }) {
+  const [roles, setRoles] = useState([]);
+
+  // ── Fetch roles dynamically (no hardcoding) ─────────────────────────────
+  useEffect(() => {
+    const token = localStorage.getItem("token"); // adjust to however you store the token
+    axios
+      .get(ServerConfig.api.baseURL + ServerConfig.api.endpoints.listItemByType, {
+        headers: { Authorization: `Bearer ${token}` },
+        params: { listtype: "RoleDropdown" },
+      })
+      .then((res) => {
+        setRoles(Array.isArray(res.data) ? res.data : [res.data]);
+      })
+      .catch((err) => {
+        toast.error(err.response?.data || "Failed to load roles.");
+      });
+  }, []);
+
   // ── Avatar source ────────────────────────────────────────────────────────
   const avatarSrc = useMemo(() => {
     if (data?.avatarUrl) return data.avatarUrl;
@@ -32,19 +52,23 @@ function UserCard({ data, onEdit, onMessage }) {
   // ── Full name ────────────────────────────────────────────────────────────
   const fullName = useMemo(() => {
     const parts = [
-      data?.firstName  ?? "",
+      data?.firstName ?? "",
       data?.middleName ?? "",
-      data?.lastName   ?? "",
+      data?.lastName ?? "",
     ].filter(Boolean);
     return parts.join(" ") || "Unknown User";
   }, [data]);
 
-  // ── Role label ───────────────────────────────────────────────────────────
+  // ── Role label (resolved from fetched roles, not hardcoded) ─────────────
   const roleLabel = useMemo(() => {
-    const roleMap = { 1: "SuperUser", 2: "HR", 3: "Interviewer", 4: "User",5:"Candidate" };
     const role = data?.userRole;
-    return typeof role === "string" ? role : (roleMap[role] ?? `Role ${role}`);
-  }, [data]);
+    if (typeof role === "string") return role;
+
+    const match = roles.find(
+      (r) => String(r.id ?? r.value ?? r.itemId) === String(role)
+    );
+    return match?.name ?? match?.text ?? match?.itemName ?? `Role ${role}`;
+  }, [data, roles]);
 
   // ── Gender dot colour ────────────────────────────────────────────────────
   const genderDot = {
@@ -54,7 +78,7 @@ function UserCard({ data, onEdit, onMessage }) {
 
   // ────────────────────────────────────────────────────────────────────────
   return (
-    <div className="w-64 rounded-2xl border border-slate-200 bg-white shadow-md hover:shadow-lg hover:-translate-y-0.5 transition-all duration-200 overflow-hidden">
+    <div className="w-full max-w-xs sm:max-w-sm mx-auto rounded-2xl border border-slate-200 bg-white shadow-md hover:shadow-lg hover:-translate-y-0.5 transition-all duration-200 overflow-hidden">
 
       {/* ── Avatar banner ── */}
       <div className="flex justify-center bg-gradient-to-br from-indigo-50 to-indigo-100 pt-3 pb-3">
@@ -62,10 +86,9 @@ function UserCard({ data, onEdit, onMessage }) {
           <img
             src={avatarSrc}
             alt={`${fullName} avatar`}
-            className="w-20 h-20 rounded-full object-cover border-4 border-white shadow-md"
+            className="w-16 h-16 sm:w-20 sm:h-20 rounded-full object-cover border-4 border-white shadow-md"
             onError={(e) => { e.currentTarget.src = userlogin; }}
           />
-          {/* gender indicator dot */}
           <span
             className={`absolute bottom-0.5 right-0.5 w-4 h-4 rounded-full border-2 border-white ${genderDot}`}
           />
@@ -75,9 +98,8 @@ function UserCard({ data, onEdit, onMessage }) {
       {/* ── Card body ── */}
       <div className="flex flex-col items-center gap-3 px-3 py-3">
 
-        {/* Name + role chip */}
         <div className="flex flex-col items-center gap-1">
-          <h2 className="text-base font-bold text-slate-800 tracking-tight text-center">
+          <h2 className="text-sm sm:text-base font-bold text-slate-800 tracking-tight text-center">
             {fullName}
           </h2>
           <span className="text-[11px] font-semibold uppercase tracking-wider text-indigo-600 bg-indigo-50 px-3 py-0.5 rounded-full">
@@ -85,7 +107,6 @@ function UserCard({ data, onEdit, onMessage }) {
           </span>
         </div>
 
-        {/* Detail rows */}
         <dl className="w-full flex flex-col gap-2 mt-1">
           <DetailRow label="Email" value={data?.emailId} />
           <DetailRow
@@ -98,16 +119,15 @@ function UserCard({ data, onEdit, onMessage }) {
           />
         </dl>
 
-        {/* Action buttons — rendered only when callbacks are provided */}
-        {(onEdit || onMessage) && (
-          <div className="flex gap-2 w-full mt-1">
-            {onMessage && (
+        {(onEdit || onDelete) && (
+          <div className="flex flex-col sm:flex-row gap-2 w-full mt-1">
+            {onDelete && (
               <button
                 type="button"
-                onClick={() => onMessage(data)}
+                onClick={() => onDelete(data)}
                 className="flex-1 py-2 text-sm font-semibold rounded-lg bg-indigo-50 text-indigo-600 hover:bg-indigo-100 active:scale-95 transition-all duration-150"
               >
-                Message
+                Delete
               </button>
             )}
             {onEdit && (
@@ -126,14 +146,13 @@ function UserCard({ data, onEdit, onMessage }) {
   );
 }
 
-// ── Reusable detail row ───────────────────────────────────────────────────
 function DetailRow({ label, value }) {
   return (
-    <div className="flex items-baseline justify-between gap-2 bg-slate-50 rounded-lg px-3 py-2">
+    <div className="flex flex-col sm:flex-row sm:items-baseline items-start justify-between gap-1 sm:gap-2 bg-slate-50 rounded-lg px-3 py-2">
       <dt className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 shrink-0">
         {label}
       </dt>
-      <dd className="text-sm text-slate-700 text-right break-words m-0">
+      <dd className="text-sm text-slate-700 sm:text-right break-words m-0">
         {value || <span className="text-slate-300">—</span>}
       </dd>
     </div>

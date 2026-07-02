@@ -18,7 +18,25 @@
       "Registration":"/api/V1/Authentication/RegisterCandidate",
       "CompanyList":"/api/v1/BaseList/CompanyList",
       "UserById":"/api/v1/User/GetUserById",
-      "EditUser":"/api/v1/User/UpdateUser"
+      "EditUser":"/api/v1/User/UpdateUser",
+      "DeleteUser":"/api/v1/User/DeleteUser",
+      "GetAllJobPostings":"/api/JobPosting/GetAll",
+      "GetJobPostingById":"/api/JobPosting/GetById",
+      "AddJobPosting":"/api/JobPosting/PostJob",
+      "UpdateJobPosting":"/api/JobPosting/UpdateJob",
+      "DeleteJobPosting":"/api/JobPosting/DeleteJob",
+      "GetAllCandidates":"/api/Candidates/GetAllCandidates",
+      "GetCandidateById":"/api/Candidates/GetCandidateById",
+      "AddCandidate":"/api/Candidates/AddCandidate",
+      "UpdateCandidate":"/api/Candidates/UpdateCandidate",
+      "DeleteCandidate":"/api/Candidates/DeleteCandidate",
+      "CountryList":"/api/v1/BaseList/CountryList",
+      "StateList":"/api/v1/BaseList/StateList",
+      "DepartmentList":"/api/v1/BaseList/DepartmentList",
+      "DesignationList":"/api/v1/BaseList/DesignationList",
+      "SectionList":"/api/v1/BaseList/SectionList",
+      "LocationList":"/api/v1/BaseList/LocationList",
+      "GenericList":"/api/v1/BaseList/GenericListById"
     }
   },
   "server": {
