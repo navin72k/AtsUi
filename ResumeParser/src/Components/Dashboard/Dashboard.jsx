@@ -1,143 +1,113 @@
-import React,{useState,useEffect} from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import ServerConfig from '../../../ServierConfig/ServierConfig.json'
+import ServerConfig from '../../../ServierConfig/ServierConfig.json';
 import axios from 'axios';
-function Dashboard(){
-    const [dashboardData, setDashboardData] = useState(null);
-    const [isLoggedIn, setIsLoggedIn] = useState(true); // Assume authenticated until checked
-    const navigate = useNavigate();
-
-    useEffect(() => {
-        const token = localStorage.getItem('token')
-        const expiryAt = localStorage.getItem('expiryAt')
-        const expiryMinutes = localStorage.getItem('expiryMinutes')
-    
-        if (!token) {
-            setIsLoggedIn(false)
-            navigate('/login')
-            return
-        }
-    
-        // Check expiry using expiryAt from localStorage
-        if (expiryAt) {
-            const expiryTime = new Date(expiryAt).getTime()
-            const isExpired = Date.now() > expiryTime
-    
-            console.log('Expiry At:', expiryAt)
-            console.log('Expiry Minutes:', expiryMinutes)
-            console.log('Is Expired:', isExpired)
-    
-            if (isExpired) {
-                console.warn('Token expired, logging out...')
-                localStorage.removeItem('token')
-                localStorage.removeItem('expiryAt')
-                localStorage.removeItem('expiryMinutes')
-                localStorage.removeItem('loginTime')
-                setIsLoggedIn(false)
-                navigate('/login')
-                return
-            }
-        }
-    
-        // Token valid — fetch dashboard data
-        axios.get(ServerConfig.api.baseURL + ServerConfig.api.endpoints.dashboard, {
-            headers: { 'Authorization': `Bearer ${token}` }
-        })
-        .then(res => setDashboardData(res.data))
-        .catch(err => console.error("Error fetching dashboard data:", err))
-    
-    }, [navigate])
-    return(
-    <>
-    <div>
-        <div className='flex flex-col md:flex-row  bg-blue-50 shadow-lg '>
-            <div className='justify-right items-center max-h-60  w-full px-4 py-2 relative shadow-lg bg-blue-100 rounded-md m-4'>
-                <div className='text-2xl font-bold items-center text-center rounded-s-lg'>
-                    Candidate Summary
-                </div>
-                <div>
-                    <div className='flex justify-center items-center mt-2'>
-                        <div className='items-center text-center shadow-lg rounded-xl px-1 py-1 w-35 mr-2 bg-blue-50'>
-                            <div className='text-green-800 text-2xl font-bold'>Joined</div>
-                            <div className='text-2xl font-bold'>{dashboardData?.candidateSummary?.joined ?? 0}</div>
-                        </div>
-                        <div className='items-center text-center shadow-lg rounded-xl px-1 py-1 w-35 mr-2 bg-blue-50'>
-                            <div className='text-yellow-600 text-2xl font-bold'>In Progress</div>
-                            <div className='text-2xl font-bold'>{dashboardData?.candidateSummary?.inprogress??0}</div>
-                        </div>
-                    </div>
-                    <div className='flex justify-center items-center mt-2'>
-                        <div className='items-center text-center shadow-lg rounded-xl px-1 py-1 w-35 mr-2 bg-blue-50'>
-                            <div className='text-yellow-400 text-2xl font-bold'>Pending</div>
-                            <div className='text-2xl font-bold'>{dashboardData?.candidateSummary?.pendingCandidate ?? 0}</div>
-                        </div>
-                        <div className='items-center text-center shadow-lg rounded-xl px-1 py-1 w-35 mr-2 bg-blue-50'>
-                            <div className='text-red-600 text-2xl font-bold'>Rejected</div>
-                            <div className='text-2xl font-bold'>{dashboardData?.candidateSummary?.rejected??0}</div>
-                        </div>
-                    </div>
-                </div> 
-            </div>
-            <div className='justify-right items-center max-h-60 w-full px-4 py-2 relative shadow-lg bg-blue-100 rounded-md m-4'>
-
-                <div className='text-2xl font-bold items-center text-center rounded-s-lg'>
-                    Job Summary
-                </div>
-                <div>
-                    <div className='flex justify-center items-center mt-2'>
-                        <div className='items-center text-center shadow-lg rounded-xl px-1 py-1 w-35 mr-2 bg-blue-50'>
-                            <div className='text-green-800 text-2xl font-bold'>Opened</div>
-                            <div className='text-2xl font-bold'>{dashboardData?.jobSummary?.openedJob ?? 0}</div>
-                        </div>
-                        <div className='items-center text-center shadow-lg rounded-xl px-1 py-1 w-35 mr-2 bg-blue-50'>
-                            <div className='text-yellow-400 text-2xl font-bold'>Pending</div>
-                            <div className='text-2xl font-bold'>{dashboardData?.jobSummary?.pendingJob ?? 0}</div>
-                        </div>
-                    </div>
-                    <div className='flex justify-center items-center mt-2'>
-                        <div className='items-center text-center shadow-lg rounded-xl px-1 py-1 w-35 mr-2 bg-blue-50'>
-                            <div className='text-red-600 text-2xl font-bold'>Closed</div>
-                            <div className='text-2xl font-bold'>{dashboardData?.jobSummary?.closedJob ?? 0}</div>
-                        </div>
-                        <div className='items-center text-center shadow-lg rounded-xl px-1 py-1 w-35 mr-2 bg-blue-50'>
-                            <div className='text-red-600 text-2xl font-bold'></div>
-                            <div className='text-2xl font-bold'></div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-            <div className='justify-right items-center max-h-60 w-full px-4 py-2 relative shadow-lg bg-blue-100 rounded-md m-4'>
-
-                <div className='items-center text-center text-2xl font-bold rounded-s-lg'>
-                    Interview Summary
-                </div>
-                <div>
-                    <div className='flex justify-center items-center mt-2'>
-                        <div className='items-center text-center shadow-lg rounded-xl px-1 py-1 w-35 mr-2 bg-blue-50'>
-                            <div className='text-green-800 text-2xl font-bold'>Upcoming</div>
-                            <div className='text-2xl font-bold'>{dashboardData?.interviewSummary?.upcoming ?? 0}</div>
-                        </div>
-                        <div className='items-center text-center shadow-lg rounded-xl px-1 py-1 w-35 mr-2 bg-blue-50'>
-                            <div className='text-2xl font-bold'>Completed</div>
-                            <div className='text-2xl font-bold'>{dashboardData?.interviewSummary?.completed??0}</div>
-                        </div>
-                    </div>
-                    <div className='flex justify-center items-center mt-2'>
-                        <div className='items-center text-center shadow-lg rounded-xl px-1 py-1  mr-2 bg-blue-50 p-1'>
-                            <div className='text-red-600 text-2xl font-bold m-1'>Not Attended</div>
-                            <div className='text-2xl font-bold'>{dashboardData?.interviewSummary?.notAttended ?? 0}</div>
-                        </div>
-                        <div className='items-center text-center shadow-lg rounded-xl px-1 py-1 w-25 mr-2 bg-blue-50 p-1'>
-                            <div className='text-red-600 text-2xl font-bold m-1'></div>
-                            <div className='text-2xl font-bold'></div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
+import { useToast, ToastContainer } from '../Reuseble/Toast';
+import { useAuthGuard } from "../Reuseble/UserAuthGuard"
+// ── Reusable stat pill ──────────────────────────────────────────────────
+function StatCard({ label, value, colorClass }) {
+  return (
+    <div className="flex flex-col items-center justify-center text-center shadow-md rounded-xl px-3 py-3 bg-blue-50 flex-1 min-w-[100px]">
+      <div className={`text-xs sm:text-sm font-semibold uppercase tracking-wide ${colorClass}`}>
+        {label}
+      </div>
+      <div className="text-2xl sm:text-3xl font-bold text-slate-800 mt-1">
+        {value}
+      </div>
     </div>
-    
-    </>
-    )
+  );
 }
-export default Dashboard
+
+// ── Reusable summary panel ──────────────────────────────────────────────
+function SummaryPanel({ title, stats }) {
+  return (
+    <div className="w-full bg-blue-100 rounded-xl shadow-lg px-4 py-4">
+      <h2 className="text-xl sm:text-2xl font-bold text-slate-800 text-center mb-3">
+        {title}
+      </h2>
+      <div className="grid grid-cols-2 gap-3">
+        {stats.map((s) => (
+          <StatCard key={s.label} label={s.label} value={s.value} colorClass={s.colorClass} />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function Dashboard() {
+  const [dashboardData, setDashboardData] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [isLoggedIn, setIsLoggedIn] = useState(true);
+  const navigate = useNavigate();
+  const { toasts, removeToast, toast } = useToast()
+  const token = useAuthGuard(navigate)
+  useEffect(() => {
+
+    if (!token) {
+      setIsLoggedIn(false);
+      navigate('/login');
+      return;
+    }
+
+    axios
+      .get(ServerConfig.api.baseURL + ServerConfig.api.endpoints.dashboard, {
+        headers: { Authorization: `Bearer ${token}` },
+      })
+      .then((res) =>{
+        setDashboardData(res.data)
+       } )
+      .catch((err) => {
+        const errorData = err.response?.data
+        if (errorData && errorData.errors) {
+          const messages = Object.values(errorData.errors).flat().join(", ")
+          toast.error(messages || "Validation error on server.")
+        } else {
+          toast.error(errorData || "Failed to delete user.")
+        }
+      })
+      .finally(() => setLoading(false));
+  }, [navigate]);
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center min-h-screen bg-blue-50">
+        <div className="w-8 h-8 rounded-full border-4 border-blue-200 border-t-blue-600 animate-spin" />
+      </div>
+    );
+  }
+
+  const candidateStats = [
+    { label: 'Joined', value: dashboardData?.candidateSummary?.joined ?? 0, colorClass: 'text-green-800' },
+    { label: 'In Progress', value: dashboardData?.candidateSummary?.inprogress ?? 0, colorClass: 'text-yellow-600' },
+    { label: 'Pending', value: dashboardData?.candidateSummary?.pendingCandidate ?? 0, colorClass: 'text-yellow-400' },
+    { label: 'Rejected', value: dashboardData?.candidateSummary?.rejected ?? 0, colorClass: 'text-red-600' },
+  ];
+
+  const jobStats = [
+    { label: 'Opened', value: dashboardData?.jobSummary?.openedJob ?? 0, colorClass: 'text-green-800' },
+    { label: 'Pending', value: dashboardData?.jobSummary?.pendingJob ?? 0, colorClass: 'text-yellow-400' },
+    { label: 'Closed', value: dashboardData?.jobSummary?.closedJob ?? 0, colorClass: 'text-red-600' },
+  ];
+
+  const interviewStats = [
+    { label: 'Upcoming', value: dashboardData?.interviewSummary?.upcoming ?? 0, colorClass: 'text-green-800' },
+    { label: 'Completed', value: dashboardData?.interviewSummary?.completed ?? 0, colorClass: 'text-slate-800' },
+    { label: 'Not Attended', value: dashboardData?.interviewSummary?.notAttended ?? 0, colorClass: 'text-red-600' },
+  ];
+
+  return (
+    <div className="min-h-screen bg-blue-50 px-3 py-4 sm:px-6 sm:py-6">
+      <h1 className="text-2xl sm:text-3xl font-bold text-slate-800 mb-4 sm:mb-6">
+        Dashboard
+      </h1>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 sm:gap-6">
+        <SummaryPanel title="Candidate Summary" stats={candidateStats} />
+        <SummaryPanel title="Job Summary" stats={jobStats} />
+        <SummaryPanel title="Interview Summary" stats={interviewStats} />
+      </div>
+    </div>
+  );
+}
+
+export default Dashboard;

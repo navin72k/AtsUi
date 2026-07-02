@@ -52,7 +52,7 @@ function LoginSignup(){
                 toast.success('Welcome back! Redirecting...')  // ✅ success toast
                 setLoggedIn(true)
             } else {
-                console.error('Authentication succeeded, but no token was returned.')
+                toast.success('Authentication succeeded, but no token was returned.')
             }
         })
         .catch(err => {
