@@ -27,9 +27,9 @@ function DataGrid({
     <div className="w-full bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
       
       {/* Grid Top Control Action Bar */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between p-5 border-b border-slate-100 gap-4 bg-slate-50/50">
+      <div className="flex flex-col md:flex-row md:items-center justify-between p-5 border-b border-slate-100 gap-4 bg-slate-900">
         <div>
-          <h1 className="text-xl font-extrabold text-slate-900 tracking-tight">{title}</h1>
+          <h1 className="text-xl font-extrabold text-white tracking-tight">{title}</h1>
           {onSearchChange && (
             <p className="text-xs font-semibold text-indigo-600 mt-0.5">{countLabel}</p>
           )}

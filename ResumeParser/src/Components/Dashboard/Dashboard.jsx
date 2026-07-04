@@ -139,15 +139,15 @@ function Dashboard() {
         {/* Right side placeholder actions - easy to place Date pickers or filters in future */}
         <div className="flex items-center gap-2 bg-white/10 px-3 py-1.5 rounded-lg border border-white/10 w-fit">
           <div className="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></div>
-          <span className="text-xs font-bold text-slate-200">System Monitoring Live</span>
+          <span className="text-xs font-bold text-slate-200">System Monitoring</span>
         </div>
       </div>
 
       {/* PRIMARY DATA ROW: Summary Panels Grid */}
       <div className="max-w-7xl mx-auto grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        <SummaryPanel title="Candidate Pipeline Summary" description="Overview of applicant routing metrics" stats={candidateStats} />
-        <SummaryPanel title="Job Matrix Postings" description="Active requirements and status mapping" stats={jobStats} />
-        <SummaryPanel title="Interview Pipeline Routines" description="Scheduled feedback evaluation tracking" stats={interviewStats} />
+        <SummaryPanel title="Candidate Summary" description="Overview of applicant routing metrics" stats={candidateStats} />
+        <SummaryPanel title="Job Postings" description="Active requirements and status mapping" stats={jobStats} />
+        <SummaryPanel title="Interview Routines" description="Scheduled feedback evaluation tracking" stats={interviewStats} />
       </div>
 
       {/* SECUNDARY BLOCKS: Future Scale Workspace Area */}
