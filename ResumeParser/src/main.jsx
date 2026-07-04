@@ -8,6 +8,10 @@ import CandidateRegister from './Components/Candidate/CandidateRegister'
 import Getusers from './Components/Users/User'
 import AddUsers from './Components/Users/AddUser'
 import EditUser from './Components/Users/EditUser'
+import JobPosting from './Components/JobPosting/JobPosting'
+import GetResumes from './Components/ResumeBank/ResumeBank'
+import AddJobs from './Components/JobPosting/AddJobs'
+import ViewJob from './Components/JobPosting/ViewJob'
 import './index.css'
 
 const router = createBrowserRouter(createRoutesFromElements(
@@ -20,6 +24,10 @@ const router = createBrowserRouter(createRoutesFromElements(
       <Route path='users' element={<Getusers />} />
       <Route path='AddUser' element={<AddUsers/>}/>
       <Route path='EditUser' element={<EditUser/>}/>
+      <Route path='jobposting' element={<JobPosting/>}/>
+      <Route path='resume' element={<GetResumes/>}/>
+      <Route path='addjobs' element={<AddJobs/>}/>
+      <Route path='viewjob' element={<ViewJob/>}/>
     </Route>
   </>
 ))

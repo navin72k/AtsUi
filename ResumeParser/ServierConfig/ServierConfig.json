@@ -5,7 +5,7 @@
     "environment": "development"
   },
   "api": {
-    "baseURL": "https://192.168.1.53",
+    "baseURL": "https://192.168.1.69",
     "version": "v1",
     "timeout": 10000,
     "retries": 3,

@@ -6,6 +6,7 @@ import Header from '../Header/Header';
 import Dashoboard from '../Dashboard/Dashboard';
 import Getusers from '../Users/User'
 import addUser from '../Users/AddUser'
+import jobPosting from '../JobPosting/JobPosting'
 function MainMenu(){
      const [navOpen, setNavOpen] = useState(false)
     return(

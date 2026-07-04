@@ -6,11 +6,12 @@ function NavBar() {
 
     const links = [
         { label: 'Dashboard',    to: '/Ats/dashboard',    color: 'text-blue-400' },
+        {label:  'Job Posting', to: '/Ats/jobposting', color: 'text-blue-400' },
         { label: 'Users',        to: '/Ats/users', color:'text-blue-400' },
-        { label: 'Resume',       to: '/resume',         color: 'text-blue-400' },
-        { label: 'Parser',  to: '/parser',  color: 'text-green-400' },
-        { label: 'About',   to: '/about',   color: 'text-yellow-400' },
-        { label: 'Contact', to: '/contact', color: 'text-yellow-400' },
+        { label: 'Resume Bank',       to: '/Ats/resume',         color: 'text-blue-400' },
+        { label: 'Candidate',  to: '/Ats/parser',  color: 'text-green-400' },
+        { label: 'Interview',   to: '/Ats/about',   color: 'text-yellow-400' },
+        { label: 'Reports', to: '/Ats/contact', color: 'text-yellow-400' },
     ]
 
     return (
