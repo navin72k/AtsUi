@@ -28,7 +28,6 @@ function AddJobs() {
     const [experienceto, setExperienceTo] = useState("")
     const [isactive, setIsActive] = useState(true)
     const [interviewrounds, setInterviewRounds] = useState("")
-    // One selected interviewer id per round, e.g. ["3", "7"] for a 2-round process
     const [interviewerSelections, setInterviewerSelections] = useState([])
 
     const [loading, setLoading] = useState(false)
@@ -47,7 +46,6 @@ function AddJobs() {
     const token = useAuthGuard(navigate)
     const { toasts, removeToast, toast } = useToast()
 
-    // Load all dropdown lists once, on mount / when token becomes available.
     useEffect(() => {
         if (!token) {
             toast.error('Session Expired')
@@ -57,7 +55,6 @@ function AddJobs() {
 
         const authHeaders = { headers: { Authorization: `Bearer ${token}` } }
 
-        // Single helper instead of 8 copy-pasted axios blocks.
         const fetchList = (endpoint, setter, label, params) =>
             axios
                 .get(ServerConfig.api.baseURL + endpoint, { ...authHeaders, params })
@@ -89,13 +86,10 @@ function AddJobs() {
             fetchList(ServerConfig.api.endpoints.GenericList, setSoftSkillsList, "soft skills", { listtype: "SoftSkill" }),
             fetchList(ServerConfig.api.endpoints.GenericList, setOptionalSkillsList, "optional skills", { listtype: "OptionalSkill" }),
         ]).finally(() => setLoading(false))
-        // token is a primitive (string) once resolved, so this only re-runs when it actually changes.
-    }, [token])
+    }, [token, navigate])
 
     const roundsCount = Math.max(0, Number(interviewrounds) || 0)
 
-    // Keep interviewerSelections in sync with the round count, preserving
-    // any selections already made if the user changes the number up/down.
     useEffect(() => {
         setInterviewerSelections((prev) =>
             Array.from({ length: roundsCount }, (_, i) => prev[i] ?? "")
@@ -111,7 +105,6 @@ function AddJobs() {
         })
     }
 
-    // Comma-separated string of the selected interviewers' names, e.g. "Asha Rao, Vikram Shah"
     const interviewerNames = useMemo(() => {
         return interviewerSelections
             .filter(Boolean)
@@ -142,17 +135,12 @@ function AddJobs() {
             ctcfrom: Number(ctcfrom) || 0,
             ctcto: Number(ctcto) || 0,
             exP_YEAR: Number(experiencefrom) || 0,
-           // experience_to: Number(experienceto) || 0,
             is_active: isactive,
             intervieW_ROUNDS: roundsCount,
-            //interviewers: interviewerNames, // e.g. "Asha Rao, Vikram Shah"
         }
 
         setSubmitting(true)
         try {
-            // NOTE: "CreateJobPosting" is a guess based on your naming convention
-            // (GetAllJobPostings, CompanyList, etc). Confirm the real endpoint
-            // name in ServierConfig.json and swap it in below.
             await axios.post(
                 ServerConfig.api.baseURL + ServerConfig.api.endpoints.AddJobPosting,
                 payload,
@@ -168,14 +156,13 @@ function AddJobs() {
                 const errorData = err.response?.data
                 if (errorData?.errors) {
                   const messages = Object.values(errorData.errors).flat().join(", ")
-                  toast.error(messages || "Failed to load job postings.")
+                  toast.error(messages || "Failed to save job posting.")
                 } else if (typeof errorData === "string") {
                   toast.error(errorData)
                 } else {
-                  toast.error("Failed to load job postings.")
+                  toast.error("Failed to save job posting.")
                 }
             })
-            
         } catch (err) {
             const errorData = err.response?.data
             if (errorData?.errors) {
@@ -191,222 +178,277 @@ function AddJobs() {
         }
     }
 
-    const fieldLabel = "block text-sm font-medium text-slate-700 mb-1"
-    const fieldInput = "w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400"
-    const grid2 = "grid grid-cols-1 sm:grid-cols-2 gap-4"
+    // Dynamic, colorized system layout parameters
+    const fieldLabel = "block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1.5"
+    const fieldInput = "w-full bg-white border border-slate-300 rounded-lg px-3.5 py-2 text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:border-indigo-600 focus:ring-4 focus:ring-indigo-100 transition-all duration-150 shadow-sm"
+    const sectionCard = "bg-gradient-to-b from-white to-slate-50/50 rounded-xl border border-slate-200/80 p-5 shadow-sm space-y-4 hover:border-slate-300 transition-all duration-200"
+    const grid2 = "grid grid-cols-1 sm:grid-cols-2 gap-5"
 
     return (
         <>
             <ToastContainer toasts={toasts} removeToast={removeToast} />
-            <div className="flex flex-col h-screen overflow-y-auto">
-                <div className="flex items-center justify-between bg-blue-300 p-4 rounded-t-lg">
-                    <h1 className="text-2xl text-black font-bold">Post Job</h1>
-                </div>
-
-                {loading ? (
-                    <div className="flex items-center justify-center min-h-[200px]">
-                        <p className="text-slate-400 text-sm">Loading form data…</p>
+            <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50/20 to-slate-100 p-4 sm:p-6 lg:p-8">
+                
+                {/* Main Card Wrapper */}
+                <div className="max-w-4xl mx-auto bg-white rounded-2xl border border-slate-200 shadow-md shadow-slate-100 overflow-hidden">
+                    
+                    {/* Synchronized Application Colored Header Banner */}
+                    <div className="flex items-center justify-between px-6 py-5 border-b border-blue-100 bg-gradient-to-r from-slate-900 to-indigo-950 text-white relative">
+                        <div className="absolute top-0 right-0 w-32 h-full bg-gradient-to-l from-white/5 to-transparent pointer-events-none"></div>
+                        <div>
+                            <h1 className="text-xl font-bold tracking-tight text-white">Post New Job Position</h1>
+                            <p className="text-xs text-slate-300 font-medium mt-0.5">Configure system metrics and publish requirements to your ATS</p>
+                        </div>
                     </div>
-                ) : (
-                    <form onSubmit={handleSubmit} className="p-4 max-w-4xl w-full mx-auto">
-                        <Divider label="Basic Details" />
-                        <div className={grid2}>
-                            <div>
-                                <label className={fieldLabel}>Job Code</label>
-                                <input className={fieldInput} type="text" value={jobcode} onChange={(e) => setJobCode(e.target.value)} />
-                            </div>
-                            <div>
-                                <label className={fieldLabel}>Job Title</label>
-                                <input className={fieldInput} type="text" value={jobtitle} onChange={(e) => setJobTitle(e.target.value)} />
-                            </div>
-                        </div>
 
-                        <Divider label="Classification" />
-                        <div className={grid2}>
-                            <div>
-                                <label className={fieldLabel}>Department</label>
-                                <select className={fieldInput} value={deptid} onChange={(e) => setDeptId(e.target.value)}>
-                                    <option value="">Select Department</option>
-                                    {departmentList.map((dept) => (
-                                        <option key={dept.id} value={dept.id}>{dept.name}</option>
-                                    ))}
-                                </select>
-                            </div>
-                            <div>
-                                <label className={fieldLabel}>Section</label>
-                                <select className={fieldInput} value={secid} onChange={(e) => setSecId(e.target.value)}>
-                                    <option value="">Select Section</option>
-                                    {sectionList.map((sec) => (
-                                        <option key={sec.id} value={sec.id}>{sec.name}</option>
-                                    ))}
-                                </select>
-                            </div>
-                            <div>
-                                <label className={fieldLabel}>Designation</label>
-                                <select className={fieldInput} value={desid} onChange={(e) => setDesId(e.target.value)}>
-                                    <option value="">Select Designation</option>
-                                    {designationList.map((designation) => (
-                                        <option key={designation.id} value={designation.id}>{designation.name}</option>
-                                    ))}
-                                </select>
-                            </div>
-                            <div>
-                                <label className={fieldLabel}>Company</label>
-                                <select className={fieldInput} value={companyid} onChange={(e) => setCompanyId(e.target.value)}>
-                                    <option value="">Select Company</option>
-                                    {companyList.map((company) => (
-                                        <option key={company.id} value={company.id}>{company.name}</option>
-                                    ))}
-                                </select>
-                            </div>
-                            <div>
-                                <label className={fieldLabel}>Location</label>
-                                <select className={fieldInput} value={locationid} onChange={(e) => setLocationId(e.target.value)}>
-                                    <option value="">Select Location</option>
-                                    {locationList.map((location) => (
-                                        <option key={location.id} value={location.id}>{location.name}</option>
-                                    ))}
-                                </select>
-                            </div>
-                            <div>
-                                <label className={fieldLabel}>Number of Vacancies</label>
-                                <input className={fieldInput} type="number" min="0" value={noofvacancy} onChange={(e) => setNoOfVacancy(e.target.value)} />
-                            </div>
+                    {loading ? (
+                        <div className="flex flex-col items-center justify-center min-h-[400px] p-6">
+                            <div className="w-10 h-10 border-4 border-indigo-200 border-t-indigo-600 rounded-full animate-spin mb-3"></div>
+                            <p className="text-slate-500 text-sm font-semibold animate-pulse">Syncing application workspaces...</p>
                         </div>
+                    ) : (
+                        <form onSubmit={handleSubmit} className="p-6 space-y-6">
+                            
+                            {/* SECTION: Basic Details */}
+                            <div className={sectionCard}>
+                                <Divider label="Basic Details" />
+                                <div className={grid2}>
+                                    <div>
+                                        <label className={fieldLabel}>Job Code</label>
+                                        <input className={fieldInput} type="text" placeholder="e.g. JB-102" value={jobcode} onChange={(e) => setJobCode(e.target.value)} />
+                                    </div>
+                                    <div>
+                                        <label className={fieldLabel}>Job Title</label>
+                                        <input className={fieldInput} type="text" placeholder="e.g. .NET Full Stack Developer" value={jobtitle} onChange={(e) => setJobTitle(e.target.value)} />
+                                    </div>
+                                </div>
+                            </div>
 
-                        <Divider label="Skills" />
-                        <div className={grid2}>
-                            <div>
-                                <label className={fieldLabel}>Critical Skills</label>
-                                <MultiSelect
-                                    options={criticalSkillsList}
-                                    selected={criticalskill}
-                                    onChange={setCriticalSkill}
-                                    placeholder="Select Critical Skills"
-                                />
-                            </div>
-                            <div>
-                                <label className={fieldLabel}>Soft Skills</label>
-                                <MultiSelect
-                                    options={softSkillsList}
-                                    selected={softskill}
-                                    onChange={setSoftSkill}
-                                    placeholder="Select Soft Skills"
-                                />
-                            </div>
-                            <div>
-                                <label className={fieldLabel}>Optional Skills</label>
-                                <MultiSelect
-                                    options={optionalSkillsList}
-                                    selected={optionalskill}
-                                    onChange={setOptionalSkill}
-                                    placeholder="Select Optional Skills"
-                                />
-
-                            </div>
-                        </div>
-                        <Divider label="Job Description" />
-                        <div className={grid2}>
-                            <div className="mt-4">
-                                <label className={fieldLabel}>Job Description</label>
-                                <textarea className={fieldInput} rows={3} value={jobdesc} onChange={(e) => setJobDesc(e.target.value)} />
-                            </div>
-                        </div>
-                        <Divider label="Compensation & Timeline" />
-                        <div className={grid2}>
-                            <div>
-                                <label className={fieldLabel}>Start Date</label>
-                                <input className={fieldInput} type="date" value={startdate} onChange={(e) => setStartDate(e.target.value)} />
-                            </div>
-                            <div>
-                                <label className={fieldLabel}>End Date</label>
-                                <input className={fieldInput} type="date" value={enddate} onChange={(e) => setEndDate(e.target.value)} />
-                            </div>
-                            <div>
-                                <label className={fieldLabel}>CTC From</label>
-                                <input className={fieldInput} type="number" min="0" value={ctcfrom} onChange={(e) => setCtcFrom(e.target.value)} />
-                            </div>
-                            <div>
-                                <label className={fieldLabel}>CTC To</label>
-                                <input className={fieldInput} type="number" min="0" value={ctcto} onChange={(e) => setCtcTo(e.target.value)} />
-                            </div>
-                            <div>
-                                <label className={fieldLabel}>Experience From (yrs)</label>
-                                <input className={fieldInput} type="number" min="0" value={experiencefrom} onChange={(e) => setExperienceFrom(e.target.value)} />
-                            </div>
-                            <div>
-                                <label className={fieldLabel}>Experience To (yrs)</label>
-                                <input className={fieldInput} type="number" min="0" value={experienceto} onChange={(e) => setExperienceTo(e.target.value)} />
-                            </div>
-                        </div>
-
-                        <Divider label="Interview Process" />
-                        <div className={grid2}>
-                            <div>
-                                <label className={fieldLabel}>No of Interview Rounds</label>
-                                <input
-                                    className={fieldInput}
-                                    type="number"
-                                    min="0"
-                                    value={interviewrounds}
-                                    onChange={(e) => setInterviewRounds(e.target.value)}
-                                />
-                            </div>
-                            <div className="flex items-end">
-                                <label className="flex items-center gap-2 text-sm font-medium text-slate-700">
-                                    <input type="checkbox" checked={isactive} onChange={(e) => setIsActive(e.target.checked)} />
-                                    Is Active
-                                </label>
-                            </div>
-                        </div>
-
-                        {roundsCount > 0 ? (
-                            <div className={`${grid2} mt-4`}>
-                                {Array.from({ length: roundsCount }, (_, i) => (
-                                    <div key={i}>
-                                        <label className={fieldLabel}>Round {i + 1} Interviewer</label>
-                                        <select
-                                            className={fieldInput}
-                                            value={interviewerSelections[i] ?? ""}
-                                            onChange={handleInterviewerChange(i)}
-                                        >
-                                            <option value="">Select Interviewer</option>
-                                            {interviewersList.map((person) => (
-                                                <option key={person.id} value={person.id}>{person.name}</option>
+                            {/* SECTION: Classification */}
+                            <div className={sectionCard}>
+                                <Divider label="Classification & Setup" />
+                                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+                                    <div>
+                                        <label className={fieldLabel}>Department</label>
+                                        <select className={fieldInput} value={deptid} onChange={(e) => setDeptId(e.target.value)}>
+                                            <option value="">Select Department</option>
+                                            {departmentList.map((dept) => (
+                                                <option key={dept.id} value={dept.id}>{dept.name}</option>
                                             ))}
                                         </select>
                                     </div>
-                                ))}
+                                    <div>
+                                        <label className={fieldLabel}>Section</label>
+                                        <select className={fieldInput} value={secid} onChange={(e) => setSecId(e.target.value)}>
+                                            <option value="">Select Section</option>
+                                            {sectionList.map((sec) => (
+                                                <option key={sec.id} value={sec.id}>{sec.name}</option>
+                                            ))}
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label className={fieldLabel}>Designation</label>
+                                        <select className={fieldInput} value={desid} onChange={(e) => setDesId(e.target.value)}>
+                                            <option value="">Select Designation</option>
+                                            {designationList.map((designation) => (
+                                                <option key={designation.id} value={designation.id}>{designation.name}</option>
+                                            ))}
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label className={fieldLabel}>Company</label>
+                                        <select className={fieldInput} value={companyid} onChange={(e) => setCompanyId(e.target.value)}>
+                                            <option value="">Select Company</option>
+                                            {companyList.map((company) => (
+                                                <option key={company.id} value={company.id}>{company.name}</option>
+                                            ))}
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label className={fieldLabel}>Location</label>
+                                        <select className={fieldInput} value={locationid} onChange={(e) => setLocationId(e.target.value)}>
+                                            <option value="">Select Location</option>
+                                            {locationList.map((location) => (
+                                                <option key={location.id} value={location.id}>{location.name}</option>
+                                            ))}
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label className={fieldLabel}>Number of Vacancies</label>
+                                        <input className={fieldInput} type="number" min="0" placeholder="0" value={noofvacancy} onChange={(e) => setNoOfVacancy(e.target.value)} />
+                                    </div>
+                                </div>
                             </div>
-                        ) : (
-                            <p className="text-sm text-slate-400 mt-2">No Interview Rounds</p>
-                        )}
 
-                        {interviewerNames && (
-                            <p className="text-xs text-slate-500 mt-2">
-                                Interviewers: {interviewerNames}
-                            </p>
-                        )}
+                            {/* SECTION: Skills */}
+                            <div className={sectionCard}>
+                                <Divider label="Targeted Skills Mapping" />
+                                <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+                                    <div>
+                                        <label className={fieldLabel}>Critical Skills</label>
+                                        <MultiSelect
+                                            options={criticalSkillsList}
+                                            selected={criticalskill}
+                                            onChange={setCriticalSkill}
+                                            placeholder="Select Critical Skills"
+                                        />
+                                    </div>
+                                    <div>
+                                        <label className={fieldLabel}>Soft Skills</label>
+                                        <MultiSelect
+                                            options={softSkillsList}
+                                            selected={softskill}
+                                            onChange={setSoftSkill}
+                                            placeholder="Select Soft Skills"
+                                        />
+                                    </div>
+                                    <div>
+                                        <label className={fieldLabel}>Optional Skills</label>
+                                        <MultiSelect
+                                            options={optionalSkillsList}
+                                            selected={optionalskill}
+                                            onChange={setOptionalSkill}
+                                            placeholder="Select Optional Skills"
+                                        />
+                                    </div>
+                                </div>
+                            </div>
 
-                        <Divider />
-                        <div className="flex justify-end gap-2 pb-6">
-                            <button
-                                type="button"
-                                className="px-4 py-2 rounded-md text-sm font-medium border border-gray-300 text-slate-700 hover:bg-gray-100"
-                                onClick={() => navigate("/Ats/jobposting")}
-                            >
-                                Cancel
-                            </button>
-                            <button
-                                type="submit"
-                                disabled={submitting}
-                                className="px-4 py-2 rounded-md text-sm font-medium bg-blue-700 text-white hover:bg-blue-500 disabled:opacity-50"
-                            >
-                                {submitting ? "Saving…" : "Post Job"}
-                            </button>
-                        </div>
-                    </form>
-                )}
+                            {/* SECTION: Job Description (ORDER PRESERVED EXACTLY HERE) */}
+                            <div className={sectionCard}>
+                                <Divider label="Job Description" />
+                                <div>
+                                    <label className={fieldLabel}>Detailed Overview & Responsibilities</label>
+                                    <textarea 
+                                        className={`${fieldInput} resize-none min-h-[110px]`} 
+                                        rows={4} 
+                                        placeholder="Write specific criteria, roles, responsibilities, and assignment scopes..." 
+                                        value={jobdesc} 
+                                        onChange={(e) => setJobDesc(e.target.value)} 
+                                    />
+                                </div>
+                            </div>
+
+                            {/* SECTION: Compensation & Timeline */}
+                            <div className={sectionCard}>
+                                <Divider label="Compensation & Timeline" />
+                                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+                                    <div>
+                                        <label className={fieldLabel}>Start Date</label>
+                                        <input className={fieldInput} type="date" value={startdate} onChange={(e) => setStartDate(e.target.value)} />
+                                    </div>
+                                    <div>
+                                        <label className={fieldLabel}>End Date</label>
+                                        <input className={fieldInput} type="date" value={enddate} onChange={(e) => setEndDate(e.target.value)} />
+                                    </div>
+                                    <div>
+                                        <label className={fieldLabel}>CTC From (₹)</label>
+                                        <input className={fieldInput} type="number" min="0" placeholder="Minimum range" value={ctcfrom} onChange={(e) => setCtcFrom(e.target.value)} />
+                                    </div>
+                                    <div>
+                                        <label className={fieldLabel}>CTC To (₹)</label>
+                                        <input className={fieldInput} type="number" min="0" placeholder="Maximum range" value={ctcto} onChange={(e) => setCtcTo(e.target.value)} />
+                                    </div>
+                                    <div>
+                                        <label className={fieldLabel}>Experience From (yrs)</label>
+                                        <input className={fieldInput} type="number" min="0" placeholder="Min years" value={experiencefrom} onChange={(e) => setExperienceFrom(e.target.value)} />
+                                    </div>
+                                    <div>
+                                        <label className={fieldLabel}>Experience To (yrs)</label>
+                                        <input className={fieldInput} type="number" min="0" placeholder="Max years" value={experienceto} onChange={(e) => setExperienceTo(e.target.value)} />
+                                    </div>
+                                </div>
+                            </div>
+
+                            {/* SECTION: Interview Process */}
+                            <div className={sectionCard}>
+                                <Divider label="Interview Process Pipeline" />
+                                <div className={grid2}>
+                                    <div>
+                                        <label className={fieldLabel}>No of Interview Rounds</label>
+                                        <input
+                                            className={fieldInput}
+                                            type="number"
+                                            min="0"
+                                            placeholder="0"
+                                            value={interviewrounds}
+                                            onChange={(e) => setInterviewRounds(e.target.value)}
+                                        />
+                                    </div>
+                                    <div className="flex items-center pt-6 pl-1">
+                                        <label className="flex items-center gap-3 text-sm font-bold text-slate-700 cursor-pointer select-none">
+                                            <input 
+                                                type="checkbox" 
+                                                checked={isactive} 
+                                                onChange={(e) => setIsActive(e.target.checked)} 
+                                                className="w-4 h-4 rounded text-indigo-600 border-slate-300 focus:ring-indigo-500 cursor-pointer accent-indigo-600"
+                                            />
+                                            Position Availability Status (Active)
+                                        </label>
+                                    </div>
+                                </div>
+
+                                {roundsCount > 0 ? (
+                                    <div className="mt-4 p-4 bg-blue-50/30 rounded-xl border border-blue-100 grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                        {Array.from({ length: roundsCount }, (_, i) => (
+                                            <div key={i} className="animate-fadeIn">
+                                                <label className="block text-[11px] font-bold text-indigo-950 uppercase tracking-wide mb-1">Round {i + 1} Assignment Officer</label>
+                                                <select
+                                                    className={`${fieldInput} border-blue-200/70 focus:border-indigo-600`}
+                                                    value={interviewerSelections[i] ?? ""}
+                                                    onChange={handleInterviewerChange(i)}
+                                                >
+                                                    <option value="">Select Interviewer</option>
+                                                    {interviewersList.map((person) => (
+                                                        <option key={person.id} value={person.id}>{person.name}</option>
+                                                    ))}
+                                                </select>
+                                            </div>
+                                        ))}
+                                    </div>
+                                ) : (
+                                    <div className="p-5 bg-slate-50 text-center rounded-xl border border-dashed border-slate-300 text-sm font-medium text-slate-400">
+                                        No structural interview workflows specified yet.
+                                    </div>
+                                )}
+
+                                {interviewerNames && (
+                                    <div className="mt-2 bg-indigo-50 border border-indigo-100 px-3 py-2.5 rounded-lg flex items-start gap-2.5">
+                                        <svg className="w-4 h-4 text-indigo-600 mt-0.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
+                                        </svg>
+                                        <p className="text-xs font-bold text-indigo-900 leading-relaxed">
+                                            Assigned Pipeline Lineup: <span className="font-normal text-slate-700">{interviewerNames}</span>
+                                        </p>
+                                    </div>
+                                )}
+                            </div>
+
+                            {/* Lower Form Buttons Bar */}
+                            <div className="pt-4 border-t border-slate-100 flex items-center justify-end gap-3">
+                                <button
+                                    type="button"
+                                    className="px-5 py-2.5 rounded-lg text-sm font-bold border border-slate-300 text-slate-700 bg-white hover:bg-slate-50 hover:text-slate-900 active:scale-95 transition-all shadow-sm cursor-pointer"
+                                    onClick={() => navigate("/Ats/jobposting")}
+                                >
+                                    Cancel
+                                </button>
+                                <button
+                                    type="submit"
+                                    disabled={submitting}
+                                    className="px-5 py-2.5 rounded-lg text-sm font-bold bg-indigo-600 hover:bg-indigo-700 text-white disabled:opacity-50 hover:scale-[1.01] active:scale-[0.99] transition-all shadow-sm shadow-indigo-100 flex items-center gap-2 cursor-pointer"
+                                >
+                                    {submitting ? (
+                                        <>
+                                            <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin"></div>
+                                            Saving Workspace...
+                                        </>
+                                    ) : "Publish Position"}
+                                </button>
+                            </div>
+                        </form>
+                    )}
+                </div>
             </div>
         </>
     )
