@@ -1,33 +1,42 @@
-import { useEffect, useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import axios from "axios"; // 👈 Added missing import
-import ServerConfig from "../../../ServierConfig/ServierConfig.json"; // 👈 Update this path to your actual config path
+import axios from "axios"; 
+import ServerConfig from "../../../ServierConfig/ServierConfig.json"; 
 import { useToast, ToastContainer } from '../Reuseble/Toast';
 import { useAuthGuard } from "../Reuseble/UserAuthGuard";
 import { validators } from "../Reuseble/UserFormValidator";
 
-// Hardcoded fallback if gender list isn't fetched from backend
 const genderlist = {
     "M": "Male",
     "F": "Female",
     "O": "Other"
 };
 
-// Reusable field wrapper
+// Reusable fields container structure matching AddUserForm
 const Field = ({ label, required, error, children }) => (
-    <div className="flex flex-col gap-1">
-        <label className="text-sm font-semibold text-gray-600">
-            {label} {required && <span className="text-red-500">*</span>}
+    <div className="flex flex-col gap-1.5 w-full">
+        <label className="text-xs font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1">
+            {label} {required && <span className="text-rose-500 font-bold text-sm">*</span>}
         </label>
-        {children}
-        {error && <p className="text-xs text-red-500 mt-0.5">{error}</p>}
+        <div className="relative w-full">
+            {children}
+        </div>
+        {error && (
+            <p className="text-xs font-semibold text-rose-500 mt-1 flex items-center gap-1 animate-in fade-in slide-in-from-top-1 duration-150">
+                <svg className="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                </svg>
+                {error}
+            </p>
+        )}
     </div>
 );
 
 const inputClass = (hasError) =>
-    `w-full rounded-xl border px-4 py-2.5 text-sm outline-none transition-all duration-200
-    focus:ring-2 focus:ring-blue-400 focus:border-blue-400
-    ${hasError ? 'border-red-400 bg-red-50' : 'border-gray-200 bg-white hover:border-blue-300'}`;
+    `w-full rounded-xl border px-4 py-2.5 text-sm font-medium outline-none transition-all duration-150 text-slate-800 placeholder:text-slate-400 appearance-none
+    ${hasError 
+        ? 'border-rose-400 bg-rose-50/50 focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500' 
+        : 'border-slate-200 bg-slate-50/50 hover:border-slate-300 hover:bg-slate-50 focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 focus:bg-white'}`;
 
 function EditUser() {
     const location = useLocation();
@@ -38,17 +47,10 @@ function EditUser() {
     const initialUserData = location.state?.userData || null;
     const [userdata] = useState(initialUserData);
     
-    // ── 1. Form Validation State ─────────────────────────────────────
-    const [errors, setErrors] = useState({
-        firstName: "", middleName: "", lastName: "",
-        email: "", phnumber: "", coid: "", userRole: "", gender: ""
-    });
-
-    // ── 2. Dropdown Lists State ──────────────────────────────────────
+    const [errors, setErrors] = useState({});
     const [roledata, setRoleData] = useState([]);
-    const [companyList, setCompanyList] = useState([]); // 👈 Fixed name match mismatch
+    const [companyList, setCompanyList] = useState([]); 
 
-    // ── 3. Field Value States ────────────────────────────────────────
     const [f_name, setF_name] = useState(userdata?.firstName || "");
     const [m_name, setM_name] = useState(userdata?.middleNmae || "");
     const [l_name, setL_name] = useState(userdata?.lastName || "");
@@ -69,7 +71,6 @@ function EditUser() {
 
         if (!token) return;
 
-        // Fetch Roles
         axios.get(ServerConfig.api.baseURL + ServerConfig.api.endpoints.listItemByType, {
             headers: { Authorization: `Bearer ${token}` },
             params: { listtype: "RoleDropdown" }
@@ -79,7 +80,6 @@ function EditUser() {
             toast.error(err.response?.data || 'Failed to load roles.');
         });
 
-        // Fetch Companies
         axios.get(ServerConfig.api.baseURL + ServerConfig.api.endpoints.CompanyList, {
             headers: { Authorization: `Bearer ${token}` }
         }).then(res => {
@@ -92,7 +92,7 @@ function EditUser() {
     if (!token || !userdata) {
         return (
             <div className="p-6 text-center">
-                <p>Checking authentication and loading details...</p>
+                <p className="text-slate-600 font-medium">Checking authentication and loading details...</p>
                 <ToastContainer toasts={toasts} removeToast={removeToast} />
             </div>
         );
@@ -100,11 +100,9 @@ function EditUser() {
 
     const onCancel = () => navigate("/Ats/users");
 
-    // ── 4. Submit Handler ────────────────────────────────────────────
     const handleSubmit = (e) => {
         e.preventDefault();
         
-        // Validate all fields right before sending
         const formErrors = {
             firstName: validators.firstName(f_name),
             email: validators.email(usrmail),
@@ -140,17 +138,15 @@ function EditUser() {
         })
         .then((res) => {
              if (res.data.isSuccess) {
-                toast.success(res.data.message || 'User added successfully!')
-                setTimeout(() => navigate("/Ats/users"), 1500)
+                toast.success(res.data.message || 'User updated successfully!');
+                setTimeout(() => navigate("/Ats/users"), 1500);
             } else {
-                toast.error(res.data.message || 'Something went wrong.')
+                toast.error(res.data.message || 'Something went wrong.');
             }
         })
         .catch(err => {
             const errorData = err.response?.data;
-    
             if (errorData && errorData.errors) {
-                // Extracts the specific field error messages (e.g., the gender message)
                 const messages = Object.values(errorData.errors).flat().join(", ");
                 toast.error(messages || "Validation error on server.");
             } else {
@@ -159,140 +155,190 @@ function EditUser() {
         })
         .finally(() => setLoading(false));
     };
+
     return (
         <>
             <ToastContainer toasts={toasts} removeToast={removeToast} />
-            <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-                <div className="relative w-full max-w-2xl max-h-[95vh] overflow-y-auto rounded-3xl bg-white shadow-2xl">
+            
+            {/* Soft light blue backdrop layout overlay match */}
+            <div className="fixed inset-0 bg-blue-100/80 backdrop-blur-md flex items-center justify-center z-50 p-4 overflow-y-auto">
+                
+                {/* Main Identity Modal Card Panel */}
+                <div className="relative w-full max-w-2xl rounded-2xl bg-white border border-slate-200 shadow-2xl overflow-hidden my-auto animate-in fade-in zoom-in-95 duration-200">
                     
-                    {/* Header */}
-                    <div className="sticky top-0 z-10 bg-white rounded-t-3xl px-8 pt-7 pb-4 border-b border-gray-100 flex justify-between items-center">
+                    {/* Dark Slate Top Header Configuration Match */}
+                    <div className="sticky top-0 z-10 bg-slate-900 px-6 sm:px-8 pt-6 pb-5 border-b border-slate-950 flex justify-between items-center">
                         <div>
-                            <h2 className="text-2xl font-bold text-gray-800">Edit User Data</h2>
-                            <p className="text-sm text-gray-500 mt-0.5">Update below details</p>
+                            <h2 className="text-xl font-bold text-white tracking-tight flex items-center gap-2">
+                                <span className="w-2 h-5 rounded-sm bg-indigo-500 block" />
+                                Edit Workspace User
+                            </h2>
+                            <p className="text-xs text-slate-400 mt-0.5 font-medium">Modify existing systemic accessibility and profile permissions</p>
                         </div>
                         <button 
+                            type="button"
                             onClick={onCancel}
-                            className="w-9 h-9 flex items-center justify-center rounded-full bg-gray-100 hover:bg-red-100 hover:text-red-500 text-gray-500 text-xl transition-all duration-200 cursor-pointer font-bold"
+                            className="w-8 h-8 flex items-center justify-center rounded-lg bg-slate-800 text-slate-300 hover:bg-rose-600 hover:text-white border border-slate-700 transition-all duration-150 cursor-pointer text-lg font-semibold"
+                            aria-label="Dismiss Modal"
                         >
-                            ×
+                            &times;
                         </button>
                     </div>
                     
-                    {/* Form Layout */}
-                    <form onSubmit={handleSubmit} className="px-8 py-6 space-y-5">
+                    {/* Form Component Layout */}
+                    <form onSubmit={handleSubmit} className="px-6 sm:px-8 py-6 space-y-6">
                         
-                        {/* Name row */}
+                        {/* Name Grid Structure Layout Row */}
                         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                             <Field label="First Name" required error={errors.firstName}>
-                                <input type="text" value={f_name}
+                                <input 
+                                    type="text" 
+                                    value={f_name}
+                                    placeholder="John"
                                     onChange={e => {
                                         setF_name(e.target.value);
                                         setErrors(p => ({ ...p, firstName: validators.firstName(e.target.value) }));
                                     }}
-                                    className={inputClass(errors.firstName)} />
+                                    className={inputClass(errors.firstName)} 
+                                />
                             </Field>    
                             <Field label="Middle Name" error={errors.middleName}>
-                                <input type="text" value={m_name} 
-                                    onChange={e => {
-                                        setM_name(e.target.value);
-                                    }}
-                                    className={inputClass(errors.middleName)} />
+                                <input 
+                                    type="text" 
+                                    value={m_name} 
+                                    placeholder="Optional"
+                                    onChange={e => setM_name(e.target.value)}
+                                    className={inputClass(errors.middleName)} 
+                                />
                             </Field>    
                             <Field label="Last Name" error={errors.lastName}>
-                                <input type="text" value={l_name} 
-                                    onChange={e => {
-                                        setL_name(e.target.value);
-                                    }}
-                                    className={inputClass(errors.lastName)} />
+                                <input 
+                                    type="text" 
+                                    value={l_name} 
+                                    placeholder="Doe"
+                                    onChange={e => setL_name(e.target.value)}
+                                    className={inputClass(errors.lastName)} 
+                                />
                             </Field>
                         </div>
 
-                        {/* Email */}
+                        {/* Email Core Entry Field */}
                         <Field label="Email Address" required error={errors.email}>
-                            <input type="email" value={usrmail} 
+                            <input 
+                                type="email" 
+                                value={usrmail} 
+                                placeholder="johndoe@company.com"
                                 onChange={e => {
                                     setUsrMail(e.target.value);
                                     setErrors(p => ({ ...p, email: validators.email(e.target.value) }));
                                 }}
-                                className={inputClass(errors.email)} />
+                                className={inputClass(errors.email)} 
+                            />
                         </Field>
 
-                        {/* Phone + Company */}
+                        {/* Phone + Corporate Structure Dropdowns */}
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                            <Field label="Phone No" required error={errors.phnumber}>
-                                <input type="text" value={usrphno}
+                            <Field label="Phone Number" required error={errors.phnumber}>
+                                <input 
+                                    type="text" 
+                                    value={usrphno}
+                                    placeholder="+91 XXXXX XXXXX"
                                     onChange={e => {
                                         setUsrPhno(e.target.value);
                                         setErrors(p => ({ ...p, phnumber: validators.phone(e.target.value) }));
                                     }}
-                                    className={inputClass(errors.phnumber)} />
+                                    className={inputClass(errors.phnumber)} 
+                                />
                             </Field>
 
-                            <Field label="Company" required error={errors.coid}>
-                                <select value={usrcomp}
+                            <Field label="Assigned Company" required error={errors.coid}>
+                                <select 
+                                    value={usrcomp}
                                     onChange={e => {
                                         setUsrComp(e.target.value);
                                         setErrors(p => ({ ...p, coid: validators.company(e.target.value) }));
                                     }}
                                     className={inputClass(errors.coid)}
                                 >
-                                    <option value="">Select Company</option>
+                                    <option value="">Select Company Matrix</option>
                                     {companyList.map(item => (
                                         <option key={item.id} value={item.id}>{item.name}</option>
                                     ))}
                                 </select>
+                                <span className="absolute inset-y-0 right-4 flex items-center pointer-events-none text-slate-400">
+                                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7" /></svg>
+                                </span>
                             </Field>
                         </div>
 
-                        {/* Role + Gender */}
+                        {/* System Roles + Biometrics Profile Meta */}
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                            <Field label="User Role" required error={errors.userRole}>
-                                <select value={usrrole}
+                            <Field label="System Access Role" required error={errors.userRole}>
+                                <select 
+                                    value={usrrole}
                                     onChange={e => {
                                         setUsrRole(e.target.value);
                                         setErrors(p => ({ ...p, userRole: validators.role(e.target.value) }));
                                     }}
                                     className={inputClass(errors.userRole)}
                                 >
-                                    <option value="">Select Role</option>
+                                    <option value="">Select Permission Tier</option>
                                     {roledata.map(item => (
                                         <option key={item.id} value={item.id}>{item.name}</option>
                                     ))}
                                 </select>
+                                <span className="absolute inset-y-0 right-4 flex items-center pointer-events-none text-slate-400">
+                                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7" /></svg>
+                                </span>
                             </Field>
 
                             <Field label="Gender" required error={errors.gender}>
-                                <select value={usrgend}
+                                <select 
+                                    value={usrgend}
                                     onChange={e => {
                                         setUsrGend(e.target.value);
                                         setErrors(p => ({ ...p, gender: validators.gender(e.target.value) }));
                                     }}
                                     className={inputClass(errors.gender)}
                                 >
-                                    <option value="">Select Gender</option>
+                                    <option value="">Select Gender Identification</option>
                                     {Object.entries(genderlist).map(([id, name]) => (
                                         <option key={id} value={id}>{name}</option>
                                     ))}
                                 </select>
+                                <span className="absolute inset-y-0 right-4 flex items-center pointer-events-none text-slate-400">
+                                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7" /></svg>
+                                </span>
                             </Field>
                         </div>
 
-                        {/* Action Buttons Row */}
-                        <div className="flex justify-end items-center gap-3 pt-4 border-t border-gray-100">
+                        {/* Operational Footer Action Layout Panel */}
+                        <div className="sticky bottom-0 bg-slate-50 -mx-6 sm:-mx-8 -mb-6 px-6 sm:px-8 py-4 border-t border-slate-100 flex justify-end gap-3 mt-4">
                             <button 
                                 type="button" 
                                 onClick={onCancel}
-                                className="px-5 py-2.5 rounded-xl text-sm font-semibold text-gray-500 hover:bg-gray-100 transition duration-200"
+                                className="px-5 py-2.5 rounded-xl text-xs font-bold text-slate-500 hover:text-slate-700 hover:bg-slate-100 bg-white border border-slate-200 transition-all duration-150 cursor-pointer"
                             >
-                                Cancel
+                                Cancel Setup
                             </button>
                             <button 
                                 type="submit" 
                                 disabled={loading}
-                                className="px-6 py-2.5 rounded-xl text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 active:scale-95 transition duration-200 disabled:opacity-50"
+                                className="px-5 py-2.5 rounded-xl text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-700 disabled:bg-indigo-400 shadow-lg shadow-indigo-100 transition-all duration-150 flex items-center gap-2 cursor-pointer disabled:cursor-not-allowed active:scale-[0.98]"
                             >
-                                {loading ? "Saving Changes..." : "Save Changes"}
+                                {loading ? (
+                                    <>
+                                        <span className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                                        Updating Changes...
+                                    </>
+                                ) : (
+                                    <>
+                                        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M5 13l4 4L19 7" />
+                                        </svg>
+                                        Save Changes
+                                    </>
+                                )}
                             </button>
                         </div>
                     </form>

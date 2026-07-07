@@ -70,7 +70,7 @@ function JobPosting() {
     })
   }, [debouncedSearch, jobData])
 
-  const columns = [
+  const columns =useMemo(()=>[
     { 
       key: 'joB_CODE', 
       header: 'Job Code',
@@ -134,7 +134,7 @@ function JobPosting() {
         </div>
       ),
     },
-  ]
+  ],[navigate])
 
   return (
     <div className="p-3 sm:p-6 max-w-7xl mx-auto bg-slate-50 min-h-screen transition-all duration-150">

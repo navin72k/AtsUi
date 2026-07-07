@@ -5,7 +5,7 @@
     "environment": "development"
   },
   "api": {
-    "baseURL": "https://192.168.1.69",
+    "baseURL": "https://192.168.1.56",
     "version": "v1",
     "timeout": 10000,
     "retries": 3,
@@ -54,10 +54,25 @@
     "tokenExpiry": 3600,
     "strategy": "jwt"
   },
-  "modules": {
-    "users":{"enabled":true, "trackingId":"UA-XXXXXXX-X"},
-    "dashboard":{"enabled":true, "trackingId":"UA-XXXXXXX-Y"}
-  },
+  "permissions": [
+    {
+      "Module": "User",
+      "Permission": "3.0",
+      "Access": {
+        "View": "3.1",
+        "Add": "3.2",
+        "Edit": "3.3",
+        "Delete": "3.4"
+      }
+    },
+    {
+      "Module": "Dashboard",
+      "Permission": "1.0",
+      "Access": {
+        "View": "1.1"
+      }
+    }
+  ],
   "logging": {
     "level": "info",
     "enabled": true,

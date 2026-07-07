@@ -12,6 +12,7 @@ import JobPosting from './Components/JobPosting/JobPosting'
 import GetResumes from './Components/ResumeBank/ResumeBank'
 import AddJobs from './Components/JobPosting/AddJobs'
 import ViewJob from './Components/JobPosting/ViewJob'
+import Editjobs from './Components/JobPosting/EditJobs'
 import './index.css'
 
 const router = createBrowserRouter(createRoutesFromElements(
@@ -28,6 +29,7 @@ const router = createBrowserRouter(createRoutesFromElements(
       <Route path='resume' element={<GetResumes/>}/>
       <Route path='addjobs' element={<AddJobs/>}/>
       <Route path='viewjob' element={<ViewJob/>}/>
+      <Route path='editjob' element={<Editjobs/>}/>
     </Route>
   </>
 ))
