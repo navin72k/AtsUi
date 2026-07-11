@@ -36,7 +36,10 @@
       "DesignationList":"/api/v1/BaseList/DesignationList",
       "SectionList":"/api/v1/BaseList/SectionList",
       "LocationList":"/api/v1/BaseList/LocationList",
-      "GenericList":"/api/v1/BaseList/GenericListById"
+      "GenericList":"/api/v1/BaseList/GenericListById",
+      "GetPendingResume":"/api/ResumeBank/GetAllResumes",
+      "UploadResume":"/api/ResumeBank/AddResumes",
+      "ResumeDownload":"/api/ResumeBank/DownloadResume"
     }
   },
   "server": {
