@@ -19,7 +19,7 @@ function UploadResume() {
     const [previewUrl, setPreviewUrl] = useState(null);
     const [previewName, setPreviewName] = useState("");
     const [activeRow, setActiveRow] = useState(null);
-    
+    const [checkedid,setcheckedid]=useState([]);
     const fileInputRef = useRef(null);
     const navigate = useNavigate();
     const token = useAuthGuard(navigate);
@@ -81,11 +81,15 @@ function UploadResume() {
                 "Content-Type": "multipart/form-data"
             }
         })
-        .then(() => {
-            toast.success("Resume uploaded successfully!");
+        .then((res) => {
             setSelectedFile(null);
             if (fileInputRef.current) fileInputRef.current.value = "";
-            fetchPendingResumes();
+            if (res.data.isSuccess) {
+                toast.success(res.data.message || 'User added successfully!')
+                setTimeout(() => fetchPendingResumes(), 1500)
+            } else {
+                toast.error(res.data.message || 'Something went wrong.')
+            }
         })
         .catch((err) => {
             const errorData = err.response?.data;
@@ -101,6 +105,11 @@ function UploadResume() {
     };
 
     const handleView = (row) => {
+        if(!token){
+            toast.error('Session Expired');
+            navigate("/login");
+            return;
+        }
         if (!row.resumeName) {
             toast.error("Filename not found for this record.");
             return;
@@ -157,8 +166,59 @@ function UploadResume() {
         setPreviewName("");
         setActiveRow(null);
     };
+    const handelcheck=(id)=>{
+        setcheckedid((prev)=>
+            prev.includes(id)?
+            prev.filter((item)=>item!==id)
+            :[...prev,id]
+        );
+    }
+    const clearResume=()=>{
+        if(!token){
+            toast.error('Session Expired');
+            navigate("/login");
+            return;
+        }
+        if(!checkedid){
+            toast.error("Please select Resumes For Clear")
+            return
+        }
+        setLoading(true);
+        axios.delete(ServerConfig.api.baseURL+ServerConfig.api.endpoints.ClearResume,{
+            headers: { Authorization: `Bearer ${token}` },
+            data: checkedid.map(String)
+        })
+        .then((res)=>{
+            if (res.data.isSuccess) {
+                toast.success(res.data.message || 'User added successfully!')
+                setTimeout(() => fetchPendingResumes(), 1500)
+            } else {
+                toast.error(res.data.message || 'Something went wrong.')
+            }
+        })
+        .catch((err)=>{
+            const errorData = err.response?.data;
+
+            if (errorData && errorData.errors) {
+                const messages = Object.values(errorData.errors).flat().join(", ");
+                toast.error(messages || "Validation error on server.");
+            } else {
+                toast.error(errorData || "Failed to update profile.");
+            }
+        }).finally(()=>{
+            setcheckedid([]);
+            setLoading(false)
+        });
+    }
 
     const columns = useMemo(() => [
+        {
+            key: "Rid",
+            header: "Select",
+            render: (row) => (
+                <input type="checkbox" onChange={()=>handelcheck(row.id)} />
+            )
+        },
         {
             key: "id",
             header: "Resume Id",
@@ -195,7 +255,7 @@ function UploadResume() {
             header: "Action",
             render: (row) => (
                 <button 
-                    onClick={() => navigate('/Ats/viewjob', { state: { id: row.id } })}
+                    onClick={() =>{console.log("Row data clicked inside column:", row); navigate('/Ats/candidate/add', { state:{ resumeData: row } })}}
                     className="flex items-center justify-center gap-1.5 px-3 py-1 bg-white border border-slate-300 hover:border-indigo-500 hover:text-indigo-600 text-slate-700 font-semibold text-xs rounded-lg shadow-sm transition-all duration-150 group cursor-pointer w-full sm:w-auto whitespace-nowrap"
                 >
                     <span>Fill Form</span>
@@ -245,6 +305,18 @@ function UploadResume() {
                             <span>{uploading ? "Uploading..." : "Upload Resume"}</span>
                         </button>
                     </div>
+                    {checkedid.length>0 && (
+                        <button
+                            onClick={clearResume}
+                            disabled={loading}
+                            className="flex items-center justify-center gap-1.5 px-4 py-2 bg-rose-600 hover:bg-rose-700 disabled:bg-slate-200 text-white font-semibold text-xs rounded-lg shadow-sm transition-all duration-150 cursor-pointer whitespace-nowrap w-full sm:w-auto self-stretch sm:self-auto"
+                        >
+                            <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-16v1a3 3 0 003 3h10M4 7h16" />
+                            </svg>
+                            <span>Clear Selected ({checkedid.length})</span>
+                        </button>
+                    )}
                     {uploading && <p className="text-xs text-indigo-600 mt-2 animate-pulse">Uploading and parsing file...</p>}
                 </div>
 

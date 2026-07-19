@@ -5,7 +5,7 @@
     "environment": "development"
   },
   "api": {
-    "baseURL": "https://192.168.1.56",
+    "baseURL": "https://192.168.1.70",
     "version": "v1",
     "timeout": 10000,
     "retries": 3,
@@ -37,9 +37,12 @@
       "SectionList":"/api/v1/BaseList/SectionList",
       "LocationList":"/api/v1/BaseList/LocationList",
       "GenericList":"/api/v1/BaseList/GenericListById",
-      "GetPendingResume":"/api/ResumeBank/GetAllResumes",
+      "GetAllResume":"/api/ResumeBank/GetAllResumes",
       "UploadResume":"/api/ResumeBank/AddResumes",
-      "ResumeDownload":"/api/ResumeBank/DownloadResume"
+      "ResumeDownload":"/api/ResumeBank/DownloadResume",
+      "ClearResume":"/api/ResumeBank/ClreaResumes",
+      "GetPendingResume":"/api/ResumeBank/GetPendingResume",
+      "SaveResume":"/api/ResumeBank/UpdateResumeStatus"
     }
   },
   "server": {
