@@ -137,6 +137,7 @@ function AddJobs() {
             exP_YEAR: Number(experiencefrom) || 0,
             is_active: isactive,
             intervieW_ROUNDS: roundsCount,
+            interviewerid:interviewerSelections
         }
 
         setSubmitting(true)

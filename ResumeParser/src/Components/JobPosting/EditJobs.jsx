@@ -155,7 +155,8 @@ function EditJobData() {
             // Pass selections array if your custom controller handles it directly
             //interviewer_ids: interviewerSelections.filter(Boolean) ,
             status:"",
-            approvedby:""
+            approvedby:"",
+            interviewerid:interviewerSelections
         }
 
         setSubmitting(true)
