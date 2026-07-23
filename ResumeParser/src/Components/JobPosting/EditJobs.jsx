@@ -36,7 +36,7 @@ function EditJobData() {
     const [experienceto, setExperienceTo] = useState(data?.exP_MAX_YEAR || "") 
     const [isactive, setIsActive] = useState(data?.is_active !== undefined ? data.is_active : true)
     const [interviewrounds, setInterviewRounds] = useState(data?.intervieW_ROUNDS || "")
-    const [interviewerSelections, setInterviewerSelections] = useState([])
+    const [interviewerSelections, setInterviewerSelections] = useState(data?.interviewerid)
 
     const [loading, setLoading] = useState(false)
     const [submitting, setSubmitting] = useState(false)

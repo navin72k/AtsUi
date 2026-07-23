@@ -5,7 +5,7 @@
     "environment": "development"
   },
   "api": {
-    "baseURL": "https://192.168.1.70",
+    "baseURL": "https://192.168.1.43",
     "version": "v1",
     "timeout": 10000,
     "retries": 3,
@@ -42,7 +42,18 @@
       "ResumeDownload":"/api/ResumeBank/DownloadResume",
       "ClearResume":"/api/ResumeBank/ClreaResumes",
       "GetPendingResume":"/api/ResumeBank/GetPendingResume",
-      "SaveResume":"/api/ResumeBank/UpdateResumeStatus"
+      "SaveResume":"/api/ResumeBank/UpdateResumeStatus",
+      "GetActiveJobs":"/api/JobPosting/GetActiveJob",
+      "GetUnassignedCandidate":"/api/Candidates/GetUnassignedCandidate",
+      "GetCandidateByJobId":"/api/Candidates/GetCandidateByJobId",
+      "AddJobApplication":"/JobApplication/AddJobApplicatioi",
+      "GetAllJobApplications":"/JobApplication/GetAllJobApplication",
+      "GetJobApplicatonById":"/JobApplication/GetApplicationById",
+      "UpdateJobApplication":"/JobApplication/UpdateJobApplication",
+      "DeleteJobApplication":"/JobApplication/DeleteJobApplication",
+      "GetJobApplicationSummary":"/JobApplication/GetJobApplicationSummaryByJobid",
+      "GetJobAppByJbIdAndSt":"/JobApplication/GetApplicationBYJobidandStatus",
+      "GetJobAppByJobId":"/JobApplication/GetApplicationByJobId"
     }
   },
   "server": {
