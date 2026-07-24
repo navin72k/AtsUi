@@ -10,9 +10,9 @@ function CandidateGrid({ jobId, status, token, toast }) {
         if (!jobId || !status) return
 
         setLoading(true)
-        axios.get(serviceconf.api.baseURL + serviceconf.api.endpoints.GetCandidatesByStatus, {
+        axios.get(serviceconf.api.baseURL + serviceconf.api.endpoints.GetJobAppByJbIdAndSt, {
             headers: { 'Authorization': `Bearer ${token}` },
-            params: { id: jobId, status: status }
+            params: { jobid: jobId, status: status }
         })
         .then((res) => {
             const data = Array.isArray(res.data) ? res.data : [res.data]

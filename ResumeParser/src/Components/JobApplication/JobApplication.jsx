@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import axios from "axios";
 import ServerConfig from "../../../ServierConfig/ServierConfig.json";
-import { useToast } from '../Reuseble/Toast';
+import { useToast, ToastContainer } from '../Reuseble/Toast';
 import { useAuthGuard } from '../Reuseble/UserAuthGuard';
 
 function JobApplication() {
@@ -18,11 +18,12 @@ function JobApplication() {
     // Modal States
     const [activeJobModal, setActiveJobModal] = useState(null);
     const [activeCandidateModal, setActiveCandidateModal] = useState(null);
+    const [showResponseModal, setShowResponseModal] = useState(false);
+    const [responseMessages, setResponseMessages] = useState([]);
 
     const navigate = useNavigate();
-    const { toast } = useToast();
     const token = useAuthGuard(navigate);
-
+    const { toasts, removeToast, toast } = useToast();
     // Fetch active jobs on component mount
     useEffect(() => {
         if (!token) {
@@ -141,19 +142,29 @@ function JobApplication() {
             params:{jobid:jobId}
         })
         .then((res)=>{
-            toast.success(res.data.message || 'User added successfully!')
-            setTimeout(()=>navigate("/Ats/JobApplication/JobApplication"),300);
+            if(res.data.isSuccess){
+                setResponseMessages(res.data);
+                setShowResponseModal(true);
+                setTimeout(()=>navigate("/Ats/JobApplication/JobApplication"),300);
+            }
+            else {
+                setResponseMessages(res.data);
+                setShowResponseModal(true);
+                //toast.error(res.data.message || 'Something went wrong.');
+            }
         })
         .catch((err)=>{
-               const errorData = err.response?.data;
-                if (errorData?.errors) {
-                    const messages = Object.values(errorData.errors).flat().join(", ");
-                    toast.error(messages || "Failed to fetch candidates.");
-                } else if (typeof errorData === "string") {
-                    toast.error(errorData);
-                } else {
-                    toast.error("Failed to fetch candidate details.");
-                }
+
+
+            const errorData = err.response?.data;
+            if (errorData?.errors) {
+                const messages = Object.values(errorData.errors).flat().join(", ");
+                toast.error(messages || "Failed to save job posting.");
+            } else if (typeof errorData === "string") {
+                toast.error(errorData);
+            } else {
+                toast.error("Failed to save job posting.");
+            }
         })
         .finally(setLoadingCandidates(false))
     }
@@ -166,6 +177,7 @@ function JobApplication() {
     }
     return (
         <div className="flex flex-col lg:flex-row h-auto lg:h-screen min-h-screen bg-slate-50 text-slate-800 font-sans">
+            <ToastContainer toasts={toasts} removeToast={removeToast} />
             {/* Left Panel: Job Selection */}
             <div className="w-full lg:w-1/3 lg:min-w-[320px] lg:max-w-[420px] bg-white border-b lg:border-b-0 lg:border-r border-slate-200 flex flex-col shadow-sm max-h-[400px] lg:max-h-none">
                 <div className="p-4 border-b border-slate-200 bg-slate-50/50">
@@ -442,6 +454,60 @@ function JobApplication() {
                             <button 
                                 onClick={() => setActiveCandidateModal(null)}
                                 className="px-4 py-2 bg-slate-200 hover:bg-slate-300 text-slate-700 rounded-lg font-medium text-xs cursor-pointer"
+                            >
+                                Close
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* API RESPONSE MODAL */}
+            {showResponseModal && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
+                    <div className="bg-white rounded-xl shadow-xl w-full max-w-2xl">
+                        <div className="flex items-center justify-between p-4 border-b">
+                            <h2 className="text-lg font-semibold text-red-600">
+                                Job Application Response
+                            </h2>
+            
+                            <button
+                                onClick={() => setShowResponseModal(false)}
+                                className="text-gray-500 hover:text-gray-700 text-xl"
+                            >
+                                ✕
+                            </button>
+                        </div>
+            
+                        <div className="p-4 max-h-[400px] overflow-y-auto">
+                            <table className="w-full border border-gray-200">
+                                <thead>
+                                    <tr className="bg-gray-100">
+                                        <th className="border p-2 w-16">#</th>
+                                        <th className="border p-2 text-left">Message</th>
+                                    </tr>
+                                </thead>
+            
+                                <tbody>
+                                    {responseMessages.map((item, index) => (
+                                        <tr key={index}>
+                                            <td className="border p-2 text-center">
+                                                {index + 1}
+                                            </td>
+            
+                                            <td className="border p-2">
+                                                {item.message}
+                                            </td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+            
+                        <div className="flex justify-end p-4 border-t">
+                            <button
+                                onClick={() => setShowResponseModal(false)}
+                                className="px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700"
                             >
                                 Close
                             </button>

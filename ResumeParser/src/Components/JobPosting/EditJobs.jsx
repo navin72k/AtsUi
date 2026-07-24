@@ -36,7 +36,7 @@ function EditJobData() {
     const [experienceto, setExperienceTo] = useState(data?.exP_MAX_YEAR || "") 
     const [isactive, setIsActive] = useState(data?.is_active !== undefined ? data.is_active : true)
     const [interviewrounds, setInterviewRounds] = useState(data?.intervieW_ROUNDS || "")
-    const [interviewerSelections, setInterviewerSelections] = useState(data?.interviewerid)
+    const [interviewerSelections, setInterviewerSelections] = useState(Array.isArray(data?.interviewerid) ? data.interviewerid : [])
 
     const [loading, setLoading] = useState(false)
     const [submitting, setSubmitting] = useState(false)
@@ -104,8 +104,9 @@ function EditJobData() {
     useEffect(() => {
         setInterviewerSelections((prev) => {
             // Map existing interviewers array details from database record data payload if available
-            const initialRounds = data?.interviewers_list || []
-            return Array.from({ length: roundsCount }, (_, i) => prev[i] ?? initialRounds[i] ?? "")
+            const safePrev = Array.isArray(prev) ? prev : []
+            const initialRounds = Array.isArray(data?.interviewerid) ? data.interviewerid : []
+            return Array.from({ length: roundsCount }, (_, i) => safePrev[i] ?? initialRounds[i] ?? "")
         })
     }, [roundsCount, data])
 
@@ -149,7 +150,7 @@ function EditJobData() {
             ctcfrom: Number(ctcfrom) || 0,
             ctcto: Number(ctcto) || 0,
             exP_YEAR: Number(experiencefrom) || 0,
-           // exP_MAX_YEAR: Number(experienceto) || 0,
+            exP_MAX_YEAR: Number(experienceto) || 0,
             isactive: isactive,
             intervieW_ROUNDS: roundsCount,
             // Pass selections array if your custom controller handles it directly
@@ -195,23 +196,23 @@ function EditJobData() {
     // Dynamic, synchronized UI parameters layouts matching exactly Add Page styles
     const fieldLabel = "block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1.5"
     const fieldInput = "w-full bg-white border border-slate-300 rounded-lg px-3.5 py-2 text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:border-indigo-600 focus:ring-4 focus:ring-indigo-100 transition-all duration-150 shadow-sm"
-    const sectionCard = "bg-gradient-to-b from-white to-slate-50/50 rounded-xl border border-slate-200/80 p-5 shadow-sm space-y-4 hover:border-slate-300 transition-all duration-200"
+    const sectionCard = "bg-white rounded-xl border border-slate-200 border-l-4 border-l-indigo-500 p-5 shadow-sm space-y-4 transition-shadow duration-200 hover:shadow-md"
     const grid2 = "grid grid-cols-1 sm:grid-cols-2 gap-5"
 
     return (
         <>
             <ToastContainer toasts={toasts} removeToast={removeToast} />
-            <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50/20 to-slate-100 p-4 sm:p-6 lg:p-8">
-                
+            <div className="min-h-screen bg-slate-50 p-4 sm:p-6 lg:p-8">
+
                 {/* Main Content Wrapper Card */}
-                <div className="max-w-4xl mx-auto bg-white rounded-2xl border border-slate-200 shadow-md shadow-slate-100 overflow-hidden">
-                    
-                    {/* Synchronized Application Colored Header Banner */}
-                    <div className="flex items-center justify-between px-6 py-5 border-b border-blue-100 bg-gradient-to-r from-slate-900 to-indigo-950 text-white relative">
-                        <div className="absolute top-0 right-0 w-32 h-full bg-gradient-to-l from-white/5 to-transparent pointer-events-none"></div>
+                <div className="max-w-4xl mx-auto bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+
+                    {/* Clean Enterprise Header Banner with slim accent bar */}
+                    <div className="flex items-center gap-4 px-6 py-5 border-b border-slate-200 bg-white">
+                        <div className="h-10 w-1 rounded-full bg-indigo-600 shrink-0"></div>
                         <div>
-                            <h1 className="text-xl font-bold tracking-tight text-white">Modify Job Metric Data</h1>
-                            <p className="text-xs text-slate-300 font-medium mt-0.5">Revise core criteria, change target pipeline rules, or rewrite role parameters</p>
+                            <h1 className="text-xl font-bold tracking-tight text-slate-900">Modify Job Metric Data</h1>
+                            <p className="text-xs text-slate-500 font-medium mt-0.5">Revise core criteria, change target pipeline rules, or rewrite role parameters</p>
                         </div>
                     </div>
 
@@ -438,8 +439,8 @@ function EditJobData() {
                                 )}
                             </div>
 
-                            {/* Form Action Controls Bar */}
-                            <div className="pt-4 border-t border-slate-100 flex items-center justify-end gap-3">
+                            {/* Sticky Form Action Bar */}
+                            <div className="sticky bottom-0 -mx-6 -mb-6 px-6 py-4 bg-white/95 backdrop-blur border-t border-slate-200 flex items-center justify-end gap-3">
                                 <button
                                     type="button"
                                     className="px-5 py-2.5 rounded-lg text-sm font-bold border border-slate-300 text-slate-700 bg-white hover:bg-slate-50 hover:text-slate-900 active:scale-95 transition-all shadow-sm cursor-pointer"
