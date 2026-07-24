@@ -64,7 +64,7 @@ function GetResumes() {
             header: "Candidate Name",
             render: (row) => (
                 <div className="min-w-[150px] max-w-[260px] sm:max-w-xs">
-                    <p className="font-semibold text-slate-900 text-sm hover:text-indigo-600 transition-colors line-clamp-2 leading-snug">{row.firstName}</p>
+                    <p className="font-semibold text-slate-900 text-sm hover:text-indigo-600 transition-colors line-clamp-2 leading-snug">{`${row.firstName ?? ""} ${row.middleName ?? ""} ${row.lastName ?? ""}`.replace(/\s+/g, " ").trim()}</p>
                 </div>
             )
         },

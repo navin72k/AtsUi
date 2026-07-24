@@ -47,19 +47,16 @@ function CandidateGrid({ jobId, status, token, toast }) {
                                 <th className="px-4 py-3">Applicant Name</th>
                                 <th className="px-4 py-3">Email Address</th>
                                 <th className="px-4 py-3">Date Applied</th>
-                                <th className="px-4 py-3 text-center">Profile Link</th>
+                                <th className="px-4 py-3 text-center">Resume Score</th>
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-gray-200 text-gray-700">
                             {candidates.map((candidate, idx) => (
-                                <tr key={candidate.id || idx} className="hover:bg-gray-50 transition">
+                                <tr key={candidate["Job Application Id"] || idx} className="hover:bg-gray-50 transition">
                                     <td className="px-4 py-3 font-medium">{candidate.name || 'N/A'}</td>
                                     <td className="px-4 py-3">{candidate.email || 'N/A'}</td>
-                                    <td className="px-4 py-3">{candidate.appliedDate || 'N/A'}</td>
-                                    <td className="px-4 py-3 text-center">
-                                        <button className="text-indigo-600 hover:text-indigo-900 font-semibold">
-                                            Open Profile
-                                        </button>
+                                    <td className="px-4 py-3">{candidate["Applied Date"] || 'N/A'}</td>
+                                    <td className="px-4 py-3 text-center">{candidate["Resume Score"]}
                                     </td>
                                 </tr>
                             ))}

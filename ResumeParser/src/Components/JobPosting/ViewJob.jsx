@@ -329,7 +329,7 @@ function ViewJob() {
 
                 {/* 2. Pipeline Stage Control Interface (status filter chips) */}
                 <div className="space-y-3">
-                    <h3 className="text-sm font-bold text-slate-700 tracking-wide uppercase">Application Pipeline Filter Matrix</h3>
+                    <h3 className="text-sm font-bold text-slate-700 tracking-wide uppercase">Application Pipeline</h3>
                     <div className="bg-white p-4 sm:p-5 rounded-xl border border-slate-200 shadow-sm">
                         <div className="flex flex-wrap gap-2">
                             {PIPELINE_STATUSES.map((status) => {
