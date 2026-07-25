@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { Outlet } from 'react-router-dom';
 import NavBar from '../NavBar/NavBar';
 import Footer from '../Footer/Footer';
@@ -26,7 +26,7 @@ function MainMenu() {
                     transition-transform duration-300 ease-in-out
                     ${navOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'}
                 `}>
-                    <NavBar />
+                    <NavBar onNavigate={() => setNavOpen(false)} />
                 </div>
 
                 {/* Main Content Workspace Wrapper */}

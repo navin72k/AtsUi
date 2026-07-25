@@ -1,7 +1,7 @@
 // Toast.jsx — Reusable Toast Notification Component
 // Usage: import { useToast, ToastContainer } from './Toast'
 
-import { useState, useCallback, useEffect } from 'react'
+import { useState, useCallback, useEffect, useMemo } from 'react'
 
 // ── Icons ──────────────────────────────────────────────
 const Icons = {
@@ -61,6 +61,11 @@ function ToastItem({ toast, onRemove }) {
     const style = STYLES[toast.type] || STYLES.info
     const duration = toast.duration || 4000
 
+    const handleClose = useCallback(() => {
+        setLeaving(true)
+        setTimeout(() => onRemove(toast.id), 350)
+    }, [onRemove, toast.id])
+
     useEffect(() => {
         // Slide in
         const enterTimer = setTimeout(() => setVisible(true), 10)
@@ -72,12 +77,7 @@ function ToastItem({ toast, onRemove }) {
             clearTimeout(enterTimer)
             clearTimeout(exitTimer)
         }
-    }, [])
-
-    const handleClose = () => {
-        setLeaving(true)
-        setTimeout(() => onRemove(toast.id), 350)
-    }
+    }, [duration, handleClose])
 
     return (
         <div
@@ -152,6 +152,7 @@ export function ToastContainer({ toasts, removeToast }) {
 }
 
 // ── useToast Hook ──────────────────────────────────────
+// eslint-disable-next-line react-refresh/only-export-components
 export function useToast() {
     const [toasts, setToasts] = useState([])
 
@@ -165,12 +166,12 @@ export function useToast() {
     }, [])
 
     // Shorthand helpers
-    const toast = {
+    const toast = useMemo(() => ({
         success: (message, title = 'Success')  => addToast({ type: 'success', title, message }),
         error:   (message, title = 'Error')    => addToast({ type: 'error',   title, message }),
         warning: (message, title = 'Warning')  => addToast({ type: 'warning', title, message }),
         info:    (message, title = 'Info')     => addToast({ type: 'info',    title, message }),
-    }
+    }), [addToast])
 
     return { toasts, removeToast, toast }
 }

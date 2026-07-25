@@ -1,7 +1,7 @@
-import React, { useState } from 'react'
+import { useState } from 'react'
 import { NavLink } from 'react-router-dom'
 
-function NavBar() {
+function NavBar({ onNavigate }) {
     const [isOpen, setIsOpen] = useState(true)
 
     // Modern icon matrix mapping to replace the plain single-letter placeholders
@@ -62,7 +62,7 @@ function NavBar() {
         },
         { 
             label: 'Interview', 
-            to: '/Ats/about', 
+            to: '/Ats/interviews',
             icon: (
                 <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
@@ -71,7 +71,7 @@ function NavBar() {
         },
         { 
             label: 'Reports', 
-            to: '/Ats/contact', 
+            to: '/Ats/reports',
             icon: (
                 <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 002 2h2a2 2 0 002-2z" />
@@ -83,7 +83,7 @@ function NavBar() {
     return (
         <aside
             className={`
-                hidden md:flex flex-col h-screen bg-slate-950 border-r border-slate-900 text-slate-400
+                flex flex-col h-screen bg-slate-950 border-r border-slate-900 text-slate-400
                 transition-all duration-300 ease-in-out select-none shadow-xl shrink-0
                 ${isOpen ? 'w-60' : 'w-16'}
             `}
@@ -124,6 +124,7 @@ function NavBar() {
                     <NavLink
                         key={label}
                         to={to}
+                        onClick={onNavigate}
                         className={({ isActive }) => `
                             flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-bold transition-all duration-150 group cursor-pointer
                             ${isActive 
