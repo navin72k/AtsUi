@@ -1,10 +1,21 @@
-import React, { useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import axios from 'axios'
 import serviceconf from '../../../ServierConfig/ServierConfig.json'
 
-function CandidateGrid({ jobId, status, token, toast }) {
+function CandidateGrid({ jobId, status, token, toast, refreshKey, onStatusChanged }) {
     const [candidates, setCandidates] = useState([])
     const [loading, setLoading] = useState(false)
+    const [updatingId, setUpdatingId] = useState(null)
+
+    const primaryActions = {
+        Stagged: { id: 1, label: "Inprogress" },
+        Inprogress: { id: 2, label: "Shortlist" },
+        Shortlist: { id: 4, label: "Interview" },
+        "Interview Process": null
+    }
+    const primaryAction = Object.hasOwn(primaryActions, status)
+        ? primaryActions[status]
+        : { id: 1, label: "Inprogress" }
 
     useEffect(() => {
         if (!jobId || !status) return
@@ -25,7 +36,40 @@ function CandidateGrid({ jobId, status, token, toast }) {
         .finally(() => {
             setLoading(false)
         })
-    }, [jobId, status, token])
+    }, [jobId, status, token, refreshKey])
+
+    const changeStatus = async (candidate, statusId, statusName) => {
+        const applicationId = candidate["Job Application Id"]
+
+        if (applicationId == null) {
+            toast.error("Job application ID is missing.")
+            return
+        }
+
+        setUpdatingId(applicationId)
+        try {
+            await axios.put(
+                serviceconf.api.baseURL + serviceconf.api.endpoints.ChangeApplicationStatus,
+                null,
+                {
+                    headers: { Authorization: `Bearer ${token}` },
+                    params: { id: applicationId, status: statusId }
+                }
+            )
+            toast.success(`Application moved to ${statusName}.`)
+            onStatusChanged?.()
+        } catch (err) {
+            const errorData = err.response?.data
+            const message = errorData?.errors
+                ? Object.values(errorData.errors).flat().join(", ")
+                : typeof errorData === "string"
+                    ? errorData
+                    : `Failed to move application to ${statusName}.`
+            toast.error(message)
+        } finally {
+            setUpdatingId(null)
+        }
+    }
 
     if (!status) return <div className="p-4 text-center text-gray-400 bg-gray-50 rounded-xl border border-dashed">Select a recruitment stage step above to show active candidate profiles.</div>
     if (loading) return <div className="p-4 text-indigo-600 font-semibold animate-pulse text-center">Querying database pipeline records...</div>
@@ -48,6 +92,7 @@ function CandidateGrid({ jobId, status, token, toast }) {
                                 <th className="px-4 py-3">Email Address</th>
                                 <th className="px-4 py-3">Date Applied</th>
                                 <th className="px-4 py-3 text-center">Resume Score</th>
+                                <th className="px-4 py-3 text-center">Actions</th>
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-gray-200 text-gray-700">
@@ -57,6 +102,28 @@ function CandidateGrid({ jobId, status, token, toast }) {
                                     <td className="px-4 py-3">{candidate.email || 'N/A'}</td>
                                     <td className="px-4 py-3">{candidate["Applied Date"] || 'N/A'}</td>
                                     <td className="px-4 py-3 text-center">{candidate["Resume Score"]}
+                                    </td>
+                                    <td className="px-4 py-3">
+                                        <div className="flex justify-center gap-2">
+                                            {primaryAction && (
+                                                <button
+                                                    type="button"
+                                                    disabled={updatingId === candidate["Job Application Id"]}
+                                                    onClick={() => changeStatus(candidate, primaryAction.id, primaryAction.label)}
+                                                    className="px-3 py-1.5 rounded-md bg-amber-500 text-white font-semibold hover:bg-amber-600 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer transition-colors"
+                                                >
+                                                    {primaryAction.label}
+                                                </button>
+                                            )}
+                                            <button
+                                                type="button"
+                                                disabled={updatingId === candidate["Job Application Id"]}
+                                                onClick={() => changeStatus(candidate, 3, "Reject")}
+                                                className="px-3 py-1.5 rounded-md bg-red-600 text-white font-semibold hover:bg-red-700 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer transition-colors"
+                                            >
+                                                Reject
+                                            </button>
+                                        </div>
                                     </td>
                                 </tr>
                             ))}

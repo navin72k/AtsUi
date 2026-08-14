@@ -61,6 +61,7 @@ function ViewJob() {
     const [jobData, setJobData] = useState(null)
     const [selectedStatus, setSelectedStatus] = useState(location.state?.status ?? null)
     const [statusCounts, setStatusCounts] = useState({})
+    const [candidateRefreshKey, setCandidateRefreshKey] = useState(0)
     const [loading, setLoading] = useState(false)
     const [initialLoaded, setInitialLoaded] = useState(false)
     const [companyList, setCompanyList] = useState([])
@@ -176,6 +177,20 @@ function ViewJob() {
     const optionalSkills = resolveSkills(jobData?.opt_Skills, optionalSkillsList)
 
     const metricTile = "border border-slate-200 p-3 rounded-lg bg-slate-50"
+
+    const handleApplicationStatusChanged = () => {
+        setCandidateRefreshKey((current) => current + 1)
+
+        axios.get(serviceconf.api.baseURL + serviceconf.api.endpoints.GetJobApplicationSummary, {
+            headers: { 'Authorization': `Bearer ${token}` },
+            params: { jobid: id }
+        }).then((res) => {
+            setStatusCounts(normalizeStatusCounts(res.data))
+        }).catch(() => {
+            // The application update succeeded; retain the current counts if the
+            // supplementary summary refresh is temporarily unavailable.
+        })
+    }
 
     return (
         <>
@@ -368,6 +383,8 @@ function ViewJob() {
                     status={selectedStatus}
                     token={token}
                     toast={toast}
+                    refreshKey={candidateRefreshKey}
+                    onStatusChanged={handleApplicationStatusChanged}
                 />
             </div>
         </>
