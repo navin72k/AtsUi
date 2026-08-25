@@ -1,0 +1,55 @@
+export const INTERVIEW_STATUS = {
+  PENDING: 0,
+  SCHEDULED: 1,
+  RESCHEDULED: 2,
+}
+
+export function normalizeInterview(item = {}) {
+  return {
+    id: item['Interview Id'] ?? item.id ?? null,
+    candidateId: item['Candiate Id'] ?? item['Candidate Id'] ?? item.candidateId ?? '',
+    jobCode: item['Json Code'] ?? item['Job Code'] ?? item.jobCode ?? '',
+    interviewerId: item['Interviewer Id'] ?? item.interviewerid ?? null,
+    interviewRound: Number(item['Interview Round'] ?? item.interviewRound ?? 1),
+    scheduledDate: item['Schedule Date'] ?? item.scheduledDate ?? '',
+    startTime: item['Schedule StartTime'] ?? item.scheduleFromTime ?? '',
+    endTime: item['Schedule EndTime'] ?? item.scheduleToTime ?? '',
+    createdDate: item['Created Date'] ?? item.createdDate ?? null,
+    createdBy: item['Created By'] ?? item.createdBy ?? null,
+    modifiedDate: item['Modified Date'] ?? item.modifiedDate ?? null,
+    modifiedBy: item['Modified By'] ?? item.modifiedBy ?? null,
+    status: Number(item['Scheduled Status'] ?? item.scheduledStatus ?? 0),
+  }
+}
+
+export function toDateInput(value) {
+  if (!value) return ''
+  return String(value).slice(0, 10)
+}
+
+export function toTimeInput(value) {
+  if (!value) return ''
+  const match = String(value).match(/(?:T|^)(\d{2}:\d{2})/)
+  return match?.[1] ?? String(value).slice(0, 5)
+}
+
+export function buildCalendarDays(monthDate) {
+  const year = monthDate.getFullYear()
+  const month = monthDate.getMonth()
+  const first = new Date(year, month, 1)
+  const gridStart = new Date(year, month, 1 - first.getDay())
+
+  return Array.from({ length: 42 }, (_, index) => {
+    const date = new Date(gridStart)
+    date.setDate(gridStart.getDate() + index)
+    return {
+      date,
+      key: `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`,
+      inMonth: date.getMonth() === month,
+    }
+  })
+}
+
+export function userDisplayName(user = {}) {
+  return [user.firstName, user.middleName, user.lastName].filter(Boolean).join(' ') || user.name || `User ${user.id ?? user.userId ?? ''}`.trim()
+}

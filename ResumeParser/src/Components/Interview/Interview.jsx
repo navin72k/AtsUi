@@ -1,43 +1,217 @@
-import { useEffect, useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import axios from 'axios'
+import { FiCalendar, FiChevronLeft, FiChevronRight, FiClock, FiSearch, FiUser, FiX } from 'react-icons/fi'
 import ServerConfig from '../../../ServierConfig/ServierConfig.json'
 import { ToastContainer, useToast } from '../Reuseble/Toast'
 import { useAuthGuard } from '../Reuseble/UserAuthGuard'
+import {
+  buildCalendarDays,
+  INTERVIEW_STATUS,
+  normalizeInterview,
+  toDateInput,
+  toTimeInput,
+  userDisplayName,
+} from './interviewUtils'
 
-export default function Interview() {
+const EMPTY_FORM = {
+  scheduledDate: '',
+  startTime: '',
+  endTime: '',
+  interviewerId: '',
+}
+
+function Interview() {
   const navigate = useNavigate()
-  const [searchParams] = useSearchParams()
   const token = useAuthGuard(navigate)
   const { toasts, removeToast, toast } = useToast()
-  const [items, setItems] = useState([])
+  const [interviews, setInterviews] = useState([])
+  const [users, setUsers] = useState([])
   const [loading, setLoading] = useState(true)
+  const [saving, setSaving] = useState(false)
+  const [search, setSearch] = useState('')
+  const [selected, setSelected] = useState(null)
+  const [form, setForm] = useState(EMPTY_FORM)
+  const [visibleMonth, setVisibleMonth] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1))
+
+  const authConfig = useMemo(() => ({ headers: { Authorization: `Bearer ${token}` } }), [token])
+
+  const loadData = useCallback(async () => {
+    if (!token) return
+    try {
+      const [interviewsResponse, usersResponse] = await Promise.all([
+        axios.get(ServerConfig.api.baseURL + ServerConfig.api.endpoints.GetAllInterviewSchedules, authConfig),
+        axios.get(ServerConfig.api.baseURL + ServerConfig.api.endpoints.getusers, authConfig),
+      ])
+      const interviewRows = Array.isArray(interviewsResponse.data)
+        ? interviewsResponse.data
+        : interviewsResponse.data?.items || []
+      const userRows = Array.isArray(usersResponse.data) ? usersResponse.data : usersResponse.data?.items || []
+      setInterviews(interviewRows.map(normalizeInterview))
+      setUsers(userRows)
+    } catch (error) {
+      toast.error(error.response?.data?.message || 'Unable to load interview schedules.')
+    } finally {
+      setLoading(false)
+    }
+  }, [authConfig, toast, token])
 
   useEffect(() => {
-    if (!token) return
-    const controller = new AbortController()
-    axios.get(ServerConfig.api.baseURL + ServerConfig.api.endpoints.GetInterviews, {
-      headers: { Authorization: `Bearer ${token}` },
-      params: { id: searchParams.get('id') || undefined },
-      signal: controller.signal,
-    }).then((response) => setItems(Array.isArray(response.data) ? response.data : response.data?.items || []))
-      .catch((error) => {
-        if (error.code !== 'ERR_CANCELED') toast.error('Unable to load interviews.')
-      }).finally(() => setLoading(false))
-    return () => controller.abort()
-  }, [searchParams, toast, token])
+    // Initial API synchronization for this route.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    loadData()
+  }, [loadData])
+
+  const pending = useMemo(() => {
+    const term = search.trim().toLowerCase()
+    return interviews.filter((item) => item.status === INTERVIEW_STATUS.PENDING && (
+      !term || item.candidateId.toLowerCase().includes(term) || item.jobCode.toLowerCase().includes(term)
+    ))
+  }, [interviews, search])
+
+  const scheduled = useMemo(
+    () => interviews.filter((item) => [INTERVIEW_STATUS.SCHEDULED, INTERVIEW_STATUS.RESCHEDULED].includes(item.status)),
+    [interviews],
+  )
+  const calendarDays = useMemo(() => buildCalendarDays(visibleMonth), [visibleMonth])
+
+  const populateForm = (item) => {
+    setSelected(item)
+    setForm({
+      scheduledDate: toDateInput(item.scheduledDate),
+      startTime: toTimeInput(item.startTime),
+      endTime: toTimeInput(item.endTime),
+      interviewerId: item.interviewerId == null ? '' : String(item.interviewerId),
+    })
+  }
+
+  const selectScheduledInterview = async (item) => {
+    populateForm(item)
+    try {
+      const response = await axios.get(
+        ServerConfig.api.baseURL + ServerConfig.api.endpoints.GetInterviewScheduleById,
+        { ...authConfig, params: { id: item.id } },
+      )
+      populateForm(normalizeInterview(response.data))
+    } catch {
+      toast.error('Unable to load the latest interview details.')
+    }
+  }
+
+  const closeForm = () => {
+    setSelected(null)
+    setForm(EMPTY_FORM)
+  }
+
+  const submitSchedule = async (event) => {
+    event.preventDefault()
+    if (!selected || !form.scheduledDate || !form.startTime || !form.endTime || !form.interviewerId) {
+      toast.warning('Select an interviewer, date, start time, and end time.')
+      return
+    }
+    if (form.endTime <= form.startTime) {
+      toast.warning('End time must be later than start time.')
+      return
+    }
+
+    const isReschedule = selected.status !== INTERVIEW_STATUS.PENDING
+    const payload = {
+      id: String(selected.id),
+      candidateId: selected.candidateId || null,
+      jobCode: selected.jobCode || null,
+      interviewerid: Number(form.interviewerId),
+      interviewRound: selected.interviewRound,
+      scheduledDate: form.scheduledDate,
+      scheduleFromTime: form.startTime,
+      scheduleToTime: form.endTime,
+      createdDate: selected.createdDate,
+      createdBy: selected.createdBy,
+      modifiedDate: isReschedule ? new Date().toISOString() : null,
+      modifiedBy: null,
+      scheduledStatus: isReschedule ? INTERVIEW_STATUS.RESCHEDULED : INTERVIEW_STATUS.SCHEDULED,
+    }
+
+    setSaving(true)
+    try {
+      const endpoint = isReschedule
+        ? ServerConfig.api.endpoints.UpdateInterviewSchedule
+        : ServerConfig.api.endpoints.AddInterviewSchedule
+      await axios[isReschedule ? 'put' : 'post'](ServerConfig.api.baseURL + endpoint, payload, authConfig)
+      toast.success(isReschedule ? 'Interview rescheduled successfully.' : 'Interview scheduled successfully.')
+      closeForm()
+      await loadData()
+    } catch (error) {
+      const data = error.response?.data
+      toast.error(data?.message || (typeof data === 'string' ? data : 'Unable to save the interview schedule.'))
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const monthLabel = visibleMonth.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })
+  const todayKey = toDateInput(new Date().toISOString())
 
   return (
-    <div className="mx-auto max-w-7xl p-4 sm:p-6">
+    <div className="min-h-full bg-slate-50 p-3 sm:p-5">
       <ToastContainer toasts={toasts} removeToast={removeToast} />
-      <div className="mb-5 flex items-end justify-between">
-        <div><p className="text-xs font-bold uppercase tracking-widest text-indigo-600">Schedule</p><h1 className="mt-1 text-2xl font-black text-slate-900">Interviews</h1><p className="mt-1 text-sm text-slate-500">Review upcoming, completed, and missed interviews.</p></div>
-      </div>
-      <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-        {loading ? <p className="p-8 text-center text-sm text-slate-500">Loading interviews…</p> : items.length ? (
-          <div className="overflow-x-auto"><table className="w-full text-left text-xs"><thead className="bg-slate-50 text-slate-500"><tr>{['Candidate', 'Job', 'Interviewer', 'Schedule', 'Mode', 'Status'].map((label) => <th key={label} className="px-4 py-3 font-bold uppercase">{label}</th>)}</tr></thead><tbody className="divide-y divide-slate-100">{items.map((item) => <tr key={item.interviewId} className="hover:bg-slate-50"><td className="px-4 py-3 font-bold text-slate-800">{item.candidateName}</td><td className="px-4 py-3">{item.jobTitle}</td><td className="px-4 py-3">{item.interviewerName}</td><td className="px-4 py-3">{new Date(item.scheduledAt).toLocaleString()}</td><td className="px-4 py-3">{item.mode}</td><td className="px-4 py-3"><span className="rounded-full bg-indigo-50 px-2 py-1 font-bold text-indigo-700">{item.status}</span></td></tr>)}</tbody></table></div>
-        ) : <p className="p-12 text-center text-sm text-slate-500">No interviews found.</p>}
+      <div className="mx-auto max-w-[1600px]">
+        <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+          <div>
+            <p className="text-xs font-bold uppercase tracking-[0.18em] text-indigo-600">Recruitment calendar</p>
+            <h1 className="mt-1 text-2xl font-black text-slate-900">Interview Management</h1>
+          </div>
+          <div className="flex items-center gap-2">
+            <button type="button" onClick={() => setVisibleMonth((value) => new Date(value.getFullYear(), value.getMonth() - 1, 1))} className="rounded-lg border border-slate-200 bg-white p-2 text-slate-600 hover:bg-slate-100" aria-label="Previous month"><FiChevronLeft size={18} /></button>
+            <button type="button" onClick={() => setVisibleMonth(new Date(new Date().getFullYear(), new Date().getMonth(), 1))} className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100">Today</button>
+            <button type="button" onClick={() => setVisibleMonth((value) => new Date(value.getFullYear(), value.getMonth() + 1, 1))} className="rounded-lg border border-slate-200 bg-white p-2 text-slate-600 hover:bg-slate-100" aria-label="Next month"><FiChevronRight size={18} /></button>
+          </div>
+        </div>
+
+        {loading ? (
+          <div className="flex min-h-[520px] items-center justify-center rounded-2xl border border-slate-200 bg-white"><div className="text-center"><div className="mx-auto mb-3 h-8 w-8 animate-spin rounded-full border-4 border-indigo-100 border-t-indigo-600" /><p className="text-sm font-semibold text-slate-500">Loading interview workspace...</p></div></div>
+        ) : (
+          <div className={`grid min-h-[680px] overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm ${selected ? 'xl:grid-cols-[310px_minmax(560px,1fr)_330px]' : 'xl:grid-cols-[320px_1fr]'}`}>
+            <aside className="border-b border-slate-200 p-4 xl:border-b-0 xl:border-r">
+              <div className="mb-4 flex items-center justify-between"><h2 className="font-extrabold text-slate-900">Pending Interviews</h2><span className="rounded-md bg-indigo-50 px-2 py-1 text-xs font-bold text-indigo-700">{pending.length}</span></div>
+              <label className="relative block"><FiSearch className="absolute left-3 top-2.5 text-slate-400" size={16} /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search candidate or job..." className="w-full rounded-lg border border-slate-200 py-2 pl-9 pr-3 text-xs outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100" /></label>
+              <div className="mt-4 max-h-[570px] space-y-3 overflow-y-auto pr-1">
+                {pending.length ? pending.map((item) => (
+                  <button key={item.id} type="button" onClick={() => populateForm(item)} className={`w-full rounded-xl border p-3 text-left transition hover:border-indigo-400 hover:bg-indigo-50/30 ${selected?.id === item.id ? 'border-indigo-500 bg-indigo-50/40 ring-1 ring-indigo-100' : 'border-slate-200'}`}>
+                    <div className="flex items-start gap-3"><div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-500"><FiUser size={19} /></div><div className="min-w-0 flex-1"><p className="truncate text-sm font-extrabold text-slate-900">{item.candidateId || 'Unknown candidate'}</p><p className="mt-0.5 text-xs font-semibold text-indigo-600">{item.jobCode || 'No job code'}</p><p className="mt-1 text-[11px] text-slate-500">Interview round {item.interviewRound}</p></div><span className="rounded-md bg-indigo-600 px-2 py-1 text-[10px] font-bold text-white">Schedule</span></div>
+                  </button>
+                )) : <div className="rounded-xl border border-dashed border-slate-200 p-8 text-center text-xs text-slate-500">No pending interviews found.</div>}
+              </div>
+            </aside>
+
+            <section className="min-w-0 overflow-x-auto">
+              <div className="min-w-[650px]">
+                <div className="border-b border-slate-200 px-5 py-4"><h2 className="text-lg font-extrabold text-slate-900">{monthLabel}</h2><div className="mt-2 flex gap-4 text-[11px] font-semibold text-slate-500"><span><i className="mr-1 inline-block h-2 w-2 rounded-full bg-blue-500" />Scheduled</span><span><i className="mr-1 inline-block h-2 w-2 rounded-full bg-violet-500" />Rescheduled</span></div></div>
+                <div className="grid grid-cols-7 border-b border-slate-200 bg-slate-50">{['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((day) => <div key={day} className="px-2 py-3 text-center text-xs font-bold text-slate-600">{day}</div>)}</div>
+                <div className="grid grid-cols-7">{calendarDays.map((day) => {
+                  const dayEvents = scheduled.filter((item) => toDateInput(item.scheduledDate) === day.key)
+                  return <div key={day.key} className={`min-h-24 border-b border-r border-slate-100 p-1.5 ${day.inMonth ? 'bg-white' : 'bg-slate-50/70'}`}><div className={`mb-1 flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold ${day.key === todayKey ? 'bg-indigo-600 text-white' : day.inMonth ? 'text-slate-700' : 'text-slate-300'}`}>{day.date.getDate()}</div><div className="space-y-1">{dayEvents.map((item) => <button key={item.id} type="button" onClick={() => selectScheduledInterview(item)} className={`w-full rounded-md border-l-4 px-1.5 py-1 text-left text-[10px] leading-tight ${item.status === INTERVIEW_STATUS.RESCHEDULED ? 'border-violet-500 bg-violet-50 text-violet-800' : 'border-blue-500 bg-blue-50 text-blue-800'}`}><span className="block font-bold">{toTimeInput(item.startTime) || 'Time pending'}</span><span className="block truncate">{item.candidateId}</span><span className="block truncate opacity-75">{item.jobCode}</span></button>)}</div></div>
+                })}</div>
+              </div>
+            </section>
+
+            {selected && (
+              <aside className="border-t border-slate-200 bg-white p-5 xl:border-l xl:border-t-0">
+                <div className="mb-5 flex items-start justify-between"><div><p className="text-lg font-extrabold text-slate-900">{selected.candidateId}</p><p className="mt-1 text-xs font-semibold text-slate-500">{selected.jobCode} <span className="px-1">•</span> Round {selected.interviewRound}</p></div><button type="button" onClick={closeForm} className="rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700" aria-label="Close schedule panel"><FiX size={18} /></button></div>
+                <form onSubmit={submitSchedule} className="space-y-4">
+                  <label className="block"><span className="mb-1.5 block text-xs font-bold text-slate-700">Date</span><div className="relative"><FiCalendar className="absolute left-3 top-2.5 text-slate-400" size={16} /><input type="date" value={form.scheduledDate} onChange={(event) => setForm((current) => ({ ...current, scheduledDate: event.target.value }))} className="w-full rounded-lg border border-slate-200 py-2 pl-9 pr-3 text-xs outline-none focus:border-indigo-500" /></div></label>
+                  <div className="grid grid-cols-2 gap-3"><label><span className="mb-1.5 block text-xs font-bold text-slate-700">Start time</span><div className="relative"><FiClock className="absolute left-3 top-2.5 text-slate-400" size={15} /><input type="time" value={form.startTime} onChange={(event) => setForm((current) => ({ ...current, startTime: event.target.value }))} className="w-full rounded-lg border border-slate-200 py-2 pl-9 pr-2 text-xs outline-none focus:border-indigo-500" /></div></label><label><span className="mb-1.5 block text-xs font-bold text-slate-700">End time</span><input type="time" value={form.endTime} onChange={(event) => setForm((current) => ({ ...current, endTime: event.target.value }))} className="w-full rounded-lg border border-slate-200 px-3 py-2 text-xs outline-none focus:border-indigo-500" /></label></div>
+                  <label className="block"><span className="mb-1.5 block text-xs font-bold text-slate-700">Interviewer</span><select value={form.interviewerId} onChange={(event) => setForm((current) => ({ ...current, interviewerId: event.target.value }))} className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-xs outline-none focus:border-indigo-500"><option value="">Select interviewer</option>{users.map((user) => { const userId = user.id ?? user.userId; return <option key={userId} value={userId}>{userDisplayName(user)}</option> })}</select></label>
+                  <div className={`rounded-lg border p-3 text-xs ${selected.status === INTERVIEW_STATUS.PENDING ? 'border-blue-100 bg-blue-50 text-blue-700' : 'border-violet-100 bg-violet-50 text-violet-700'}`}>{selected.status === INTERVIEW_STATUS.PENDING ? 'This interview has not been scheduled yet.' : 'Saving will mark this interview as rescheduled.'}</div>
+                  <button type="submit" disabled={saving} className="w-full rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60">{saving ? 'Saving...' : selected.status === INTERVIEW_STATUS.PENDING ? 'Confirm Schedule' : 'Confirm Reschedule'}</button>
+                  <button type="button" onClick={closeForm} className="w-full rounded-lg px-4 py-2 text-xs font-bold text-slate-500 hover:bg-slate-100">Cancel</button>
+                </form>
+              </aside>
+            )}
+          </div>
+        )}
       </div>
     </div>
   )
 }
+
+export default Interview

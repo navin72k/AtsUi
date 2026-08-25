@@ -1,11 +1,13 @@
 import { useState } from 'react'
 import { NavLink } from 'react-router-dom'
+import { getAuthSession } from '../Reuseble/authSession'
 
 function NavBar({ onNavigate }) {
     const [isOpen, setIsOpen] = useState(true)
+    const isCandidate = getAuthSession()?.isCandidate
 
     // Modern icon matrix mapping to replace the plain single-letter placeholders
-    const links = [
+    const authorityLinks = [
         { 
             label: 'Dashboard', 
             to: '/Ats/dashboard', 
@@ -79,6 +81,11 @@ function NavBar({ onNavigate }) {
             )
         },
     ]
+    const links = isCandidate ? [
+        authorityLinks[0],
+        { ...authorityLinks[1], label: 'Jobs', to: '/Ats/jobs' },
+        authorityLinks[6],
+    ] : authorityLinks
 
     return (
         <aside

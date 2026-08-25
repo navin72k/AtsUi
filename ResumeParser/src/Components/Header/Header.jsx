@@ -1,25 +1,26 @@
-import React, { useState } from 'react'
+import { useState } from 'react'
 import UserLogin from '../../assets/UserLogin.png'
+import { clearSession, getAuthSession } from '../Reuseble/authSession'
 
 function Header({ onMenuToggle }) {
     const [showDropdown, setShowDropdown] = useState(false)
 
-    const token = localStorage.getItem('token')
+    const session = getAuthSession()
+    const token = session?.token
     const loginTime = localStorage.getItem('loginTime')
 
     let username = 'User'
     if (token) {
         try {
             const payload = JSON.parse(atob(token.split('.')[1]))
-            username = payload.firstName || payload.username || 'User'
-        } catch (e) {
+            username = session?.name || payload.firstName || payload.username || 'User'
+        } catch {
             username = 'User'
         }
     }
 
     const handleLogout = () => {
-        localStorage.removeItem('token')
-        localStorage.removeItem('loginTime')
+        clearSession()
         window.location.href = '/login'
     }
 

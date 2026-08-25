@@ -5,7 +5,7 @@
     "environment": "development"
   },
   "api": {
-    "baseURL": "https://192.168.1.41",
+    "baseURL": "",
     "version": "v1",
     "timeout": 10000,
     "retries": 3,
@@ -14,6 +14,11 @@
       "dashboard": "/api/v1/Dashboard/GetDashboardSummary",
       "dashboardAnalytics": "/api/v1/Dashboard/GetDashboardAnalytics",
       "GetInterviews": "/api/v1/Interview/GetInterviews",
+      "GetAllInterviewSchedules": "/InterviewSchedule/GetAll",
+      "GetInterviewScheduleById": "/InterviewSchedule/GetById",
+      "AddInterviewSchedule": "/InterviewSchedule/AddInterview",
+      "UpdateInterviewSchedule": "/InterviewSchedule/UpdateInterview",
+      "DeleteInterviewSchedule": "/InterviewSchedule/DeleteInterview",
       "GetDashboardReport": "/api/v1/Dashboard/GetDashboardReport",
       "getusers": "/api/v1/User/GetUsers",
       "adduser":"/api/v1/User/AddUser",
@@ -64,6 +69,7 @@
     "host": "localhost",
     "port": 3000,
     "protocol": "http",
+    "proxyTarget": "https://192.168.1.46",
     "cors": {
       "enabled": true,
       "origins": ["http://localhost:3000", "https://myapp.com"]

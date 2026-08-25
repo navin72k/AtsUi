@@ -20,16 +20,6 @@ function LoginSignup(){
     const { toasts, removeToast, toast } = useToast()  // ✅ hook
     const isAuthority = loginType === 'authority'
 
-    // Reset action to Login when switching to authority (no signup for authority)
-    useEffect(() => {
-        if (isAuthority) setAction('Login')
-    }, [loginType])
-
-    const RegisterPayload = {
-        username: email,
-        password: password,
-        uid: username
-    }
     const LoginPayload = {
         emailId: email,
         password: password
@@ -47,8 +37,11 @@ function LoginSignup(){
             const { token, expiryMinutes, expiryAtOffset } = res.data
             if (token) {
                 localStorage.setItem('token', token)
-                localStorage.setItem('expiryMinutes', String(expiryMinutes))
-                localStorage.setItem('expiryAt', expiryAtOffset)
+                if (expiryMinutes != null) localStorage.setItem('expiryMinutes', String(expiryMinutes))
+                if (expiryAtOffset) localStorage.setItem('expiryAt', expiryAtOffset)
+                else localStorage.removeItem('expiryAt')
+                localStorage.setItem('loginTime', new Date().toISOString())
+                localStorage.setItem('sessionRole', isAuthority ? 'authority' : '4')
                 toast.success('Welcome back! Redirecting...')  // ✅ success toast
                 setLoggedIn(true)
             } else {
@@ -95,7 +88,7 @@ function LoginSignup(){
                     </button>
 
                     <button
-                        onClick={() => { setLoginType('authority'); setShowPopup(false) }}
+                        onClick={() => { setLoginType('authority'); setAction('Login'); setShowPopup(false) }}
                         className={`w-full flex items-center gap-3 px-3 py-2 rounded-xl transition-all duration-200 text-left
                             ${loginType === 'authority' 
                                 ? 'bg-blue-600 text-white shadow-md' 
