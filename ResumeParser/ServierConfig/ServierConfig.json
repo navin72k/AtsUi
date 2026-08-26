@@ -37,6 +37,7 @@
       "GetAllCandidates":"/api/Candidates/GetAllCandidates",
       "GetCandidateById":"/api/Candidates/GetCandidateById",
       "AddCandidate":"/api/Candidates/AddCandidate",
+      "ParseResume":"/api/v1/resumes/parse",
       "UpdateCandidate":"/api/Candidates/UpdateCandidate",
       "DeleteCandidate":"/api/Candidates/DeleteCandidate",
       "CountryList":"/api/v1/BaseList/CountryList",

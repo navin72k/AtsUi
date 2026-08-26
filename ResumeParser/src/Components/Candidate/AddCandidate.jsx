@@ -33,6 +33,8 @@ function AddCandidate() {
     const [loading, setLoading] = useState(true);
     const [isWordDoc, setIsWordDoc] = useState(false);
     const [submitting, setSubmitting] = useState(false);
+    const [parsingResume, setParsingResume] = useState(false);
+    const [resumeBlob, setResumeBlob] = useState(null);
     const [errors, setErrors] = useState({});
     const [criticalSkillsList, setCriticalSkillsList] = useState([]);
     const [softSkillsList, setSoftSkillsList] = useState([]);
@@ -95,6 +97,7 @@ function AddCandidate() {
                 
                 if (resumeResult.status === "fulfilled") {
                     const res = resumeResult.value;
+                    setResumeBlob(res.data);
                     
                     if (checkWord) {
                         try {
@@ -194,6 +197,108 @@ function AddCandidate() {
         if (name === "panNo") fieldError = !value ? "PAN Number is required" : "";
     
         setErrors(prev => ({ ...prev, [name]: fieldError }));
+    };
+
+    const handleParseResume = async () => {
+        if (!token || !resumeBlob || parsingResume) return;
+
+        const requestData = new FormData();
+        const fileName = rdata?.originalFileNAME || rdata?.resumeName || "resume";
+        const resumeFile = new File([resumeBlob], fileName, {
+            type: resumeBlob.type || "application/octet-stream"
+        });
+        requestData.append("File", resumeFile);
+        requestData.append("Language", "");
+        requestData.append("IncludeRawText", "true");
+
+        setParsingResume(true);
+        try {
+            const response = await axios.post(
+                ServerConfig.api.baseURL + ServerConfig.api.endpoints.ParseResume,
+                requestData,
+                { headers: { Authorization: `Bearer ${token}` } }
+            );
+            const parsedData = response.data?.data;
+
+            if (response.data?.status !== "completed" || !parsedData) {
+                toast.error(response.data?.message || "The resume could not be parsed.");
+                return;
+            }
+
+            const personalInformation = parsedData.personal_information || {};
+            const hasFullName = typeof personalInformation.full_name === "string" && personalInformation.full_name.trim() !== "";
+            const nameParts = (personalInformation.full_name || "")
+                .trim()
+                .split(/\s+/)
+                .filter(Boolean);
+            const firstName = nameParts[0] || "";
+            const lastName = nameParts.length > 1 ? nameParts[nameParts.length - 1] : "";
+            const middleName = nameParts.length > 2 ? nameParts.slice(1, -1).join(" ") : "";
+
+            const findMatchingIds = (skillNames, options) => {
+                const normalizedNames = new Set(
+                    (Array.isArray(skillNames) ? skillNames : [])
+                        .filter(Boolean)
+                        .map((name) => String(name).trim().toLowerCase())
+                );
+                return options
+                    .filter((option) => normalizedNames.has(String(option.name || "").trim().toLowerCase()))
+                    .map((option) => option.id);
+            };
+
+            const matchedCriticalSkills = findMatchingIds(parsedData.skills?.technical, criticalSkillsList);
+            const matchedSoftSkills = findMatchingIds(parsedData.skills?.soft_skills, softSkillsList);
+            const currentExperience = Array.isArray(parsedData.work_experience)
+                ? parsedData.work_experience.find((item) => item?.is_current) || parsedData.work_experience[0]
+                : null;
+            const hasExperience = parsedData.total_experience_months !== null
+                && parsedData.total_experience_months !== undefined
+                && Number.isFinite(Number(parsedData.total_experience_months));
+            const experienceYears = hasExperience
+                ? Number((Number(parsedData.total_experience_months) / 12).toFixed(2))
+                : null;
+
+            if (matchedCriticalSkills.length) setCriticalSkill(matchedCriticalSkills);
+            if (matchedSoftSkills.length) setSoftSkill(matchedSoftSkills);
+            setFormData((previous) => ({
+                ...previous,
+                ...(hasFullName ? { firstName, middleName, lastName } : {}),
+                ...(personalInformation.phone ? { phonE_NO: personalInformation.phone } : {}),
+                ...(personalInformation.email ? { emaiL_ID: personalInformation.email } : {}),
+                ...(currentExperience?.company ? { current_Org: currentExperience.company } : {}),
+                ...(hasExperience ? { exP_YEAR: experienceYears } : {}),
+                ...(matchedCriticalSkills.length ? { crit_Skills: matchedCriticalSkills.join(",") } : {}),
+                ...(matchedSoftSkills.length ? { soft_Skills: matchedSoftSkills.join(",") } : {})
+            }));
+            setErrors((previous) => ({
+                ...previous,
+                ...(hasFullName ? { firstName: "", middleName: "", lastName: "" } : {}),
+                ...(personalInformation.phone ? { phonE_NO: "" } : {}),
+                ...(personalInformation.email ? { emaiL_ID: "" } : {}),
+                ...(matchedCriticalSkills.length ? { crit_Skills: "" } : {})
+            }));
+
+            const missingFields = [
+                !hasFullName && "name",
+                !personalInformation.email && "email",
+                !personalInformation.phone && "phone",
+                !matchedSoftSkills.length && "soft skills"
+            ].filter(Boolean);
+
+            if (missingFields.length) {
+                toast.warning(`Available candidate details were populated. Not provided by the parser: ${missingFields.join(", ")}.`);
+            } else {
+                toast.success("Resume parsed and candidate details populated successfully.");
+            }
+        } catch (err) {
+            const errorData = err.response?.data;
+            const validationMessage = errorData?.errors
+                ? Object.values(errorData.errors).flat().join(", ")
+                : null;
+            toast.error(validationMessage || errorData?.message || (typeof errorData === "string" ? errorData : "Failed to parse resume."));
+        } finally {
+            setParsingResume(false);
+        }
     };
 
     const handleSubmit = (e) => {
@@ -466,7 +571,18 @@ function AddCandidate() {
             </div>
 
             {/* RIGHT PANE: Word Document DOM Render vs PDF iFrame Option */}
-            <div className="w-1/2 h-full bg-slate-100 overflow-y-auto p-4 !select-text selection:bg-blue-200">
+            <div className="w-1/2 h-full bg-slate-100 p-4 flex flex-col gap-3 !select-text selection:bg-blue-200">
+                <div className="flex justify-end shrink-0">
+                    <button
+                        type="button"
+                        onClick={handleParseResume}
+                        disabled={!resumeBlob || parsingResume}
+                        className="px-4 py-2.5 rounded-lg text-sm font-bold bg-indigo-600 hover:bg-indigo-700 text-white disabled:opacity-50 transition-all shadow-sm cursor-pointer disabled:cursor-not-allowed"
+                    >
+                        {parsingResume ? "Parsing Resume..." : "Parse Resume"}
+                    </button>
+                </div>
+                <div className="flex-1 min-h-0 overflow-y-auto">
                 {isWordDoc ? (
                     <div
                         ref={docxContainerRef}
@@ -495,6 +611,7 @@ function AddCandidate() {
                         <span className="text-xs font-medium">Document layout target view execution frame empty.</span>
                     </div>
                 )}
+                </div>
             </div>
         </div>
     );
