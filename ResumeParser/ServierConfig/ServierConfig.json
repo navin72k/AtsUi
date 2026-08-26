@@ -33,6 +33,7 @@
       "AddJobPosting":"/api/JobPosting/PostJob",
       "UpdateJobPosting":"/api/JobPosting/UpdateJob",
       "DeleteJobPosting":"/api/JobPosting/DeleteJob",
+      "GenerateJobDescription":"/api/v1/job-descriptions/generate",
       "GetAllCandidates":"/api/Candidates/GetAllCandidates",
       "GetCandidateById":"/api/Candidates/GetCandidateById",
       "AddCandidate":"/api/Candidates/AddCandidate",

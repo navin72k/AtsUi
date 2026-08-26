@@ -32,6 +32,7 @@ function AddJobs() {
 
     const [loading, setLoading] = useState(false)
     const [submitting, setSubmitting] = useState(false)
+    const [generatingDescription, setGeneratingDescription] = useState(false)
     const [companyList, setCompanyList] = useState([])
     const [departmentList, setDepartmentList] = useState([])
     const [sectionList, setSectionList] = useState([])
@@ -112,6 +113,64 @@ function AddJobs() {
             .filter(Boolean)
             .join(", ")
     }, [interviewerSelections, interviewersList])
+
+    const handleGenerateDescription = async () => {
+        if (!token || generatingDescription) return
+
+        const payload = {
+            externalJobId: jobcode || null,
+            companyId: companyid || null,
+            departmentId: deptid || null,
+            designationId: desid || null,
+            jobTitle: jobtitle || null,
+            sectionId: secid || null,
+            criticalSkillIds: criticalskill,
+            softSkillIds: softskill,
+            optionalSkillIds: optionalskill,
+            experienceMin: experiencefrom === "" ? null : Number(experiencefrom),
+            experienceMax: experienceto === "" ? null : Number(experienceto),
+            qualification: null,
+            locationId: locationid || null,
+            employmentType: null,
+            workMode: null,
+            additionalInstructions: null
+        }
+
+        setGeneratingDescription(true)
+        try {
+            const response = await axios.post(
+                ServerConfig.api.baseURL + ServerConfig.api.endpoints.GenerateJobDescription,
+                payload,
+                { headers: { Authorization: `Bearer ${token}` } }
+            )
+            const responseData = response.data?.data
+            const summary = responseData?.job_summary?.trim()
+            const responsibilities = Array.isArray(responseData?.responsibilities)
+                ? responseData.responsibilities.filter(Boolean)
+                : []
+
+            if (!response.data?.success || (!summary && responsibilities.length === 0)) {
+                toast.error(response.data?.message || "The AI response did not contain a job description.")
+                return
+            }
+
+            const sections = []
+            if (summary) sections.push(summary)
+            if (responsibilities.length) {
+                sections.push(`Key Responsibilities\n${responsibilities.map((item) => `- ${item}`).join("\n")}`)
+            }
+            setJobDesc(sections.join("\n\n"))
+            toast.success(response.data?.message || "Job description generated successfully.")
+        } catch (err) {
+            const errorData = err.response?.data
+            const validationMessage = errorData?.errors
+                ? Object.values(errorData.errors).flat().join(", ")
+                : null
+            toast.error(validationMessage || errorData?.message || (typeof errorData === "string" ? errorData : "Failed to generate job description."))
+        } finally {
+            setGeneratingDescription(false)
+        }
+    }
     
     const handleSubmit = async (e) => {
         e.preventDefault()
@@ -320,7 +379,17 @@ function AddJobs() {
                             <div className={sectionCard}>
                                 <Divider label="Job Description" />
                                 <div>
-                                    <label className={fieldLabel}>Detailed Overview & Responsibilities</label>
+                                    <div className="flex items-center justify-between gap-3 mb-1.5">
+                                        <label className={`${fieldLabel} mb-0`}>Detailed Overview & Responsibilities</label>
+                                        <button
+                                            type="button"
+                                            onClick={handleGenerateDescription}
+                                            disabled={generatingDescription}
+                                            className="shrink-0 px-3.5 py-2 rounded-lg text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white disabled:opacity-50 transition-all shadow-sm cursor-pointer disabled:cursor-not-allowed"
+                                        >
+                                            {generatingDescription ? "Generating..." : "Generate By AI"}
+                                        </button>
+                                    </div>
                                     <textarea 
                                         className={`${fieldInput} resize-none min-h-[110px]`} 
                                         rows={4} 
