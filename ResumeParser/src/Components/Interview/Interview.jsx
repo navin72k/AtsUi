@@ -135,8 +135,8 @@ function Interview() {
     try {
       const endpoint = isReschedule
         ? ServerConfig.api.endpoints.UpdateInterviewSchedule
-        : ServerConfig.api.endpoints.AddInterviewSchedule
-      await axios[isReschedule ? 'put' : 'post'](ServerConfig.api.baseURL + endpoint, payload, authConfig)
+        : ServerConfig.api.endpoints.UpdateInterviewSchedule
+      await axios[isReschedule ? 'put' : 'put'](ServerConfig.api.baseURL + endpoint, payload, authConfig)
       toast.success(isReschedule ? 'Interview rescheduled successfully.' : 'Interview scheduled successfully.')
       closeForm()
       await loadData()
