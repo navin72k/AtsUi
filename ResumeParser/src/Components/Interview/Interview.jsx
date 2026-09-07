@@ -5,9 +5,12 @@ import { FiCalendar, FiCheckCircle, FiChevronLeft, FiChevronRight, FiClock, FiSe
 import ServerConfig from '../../config'
 import { ToastContainer, useToast } from '../Reuseble/Toast'
 import { useAuthGuard } from '../Reuseble/UserAuthGuard'
+import { getAuthSession } from '../Reuseble/authSession'
 import {
   buildCalendarDays,
+  INTERVIEW_COMPLETED,
   INTERVIEW_STATUS,
+  isAssignedInterviewer,
   isInterviewCompleted,
   normalizeInterview,
   toDateInput,
@@ -34,8 +37,12 @@ function Interview() {
   const [selected, setSelected] = useState(null)
   const [form, setForm] = useState(EMPTY_FORM)
   const [visibleMonth, setVisibleMonth] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1))
+  const [responseOpen, setResponseOpen] = useState(false)
+  const [responseComment, setResponseComment] = useState('')
+  const [submittingResponse, setSubmittingResponse] = useState(false)
 
   const authConfig = useMemo(() => ({ headers: { Authorization: `Bearer ${token}` } }), [token])
+  const signedInUserId = useMemo(() => getAuthSession()?.userId ?? '', [])
 
   const loadData = useCallback(async () => {
     if (!token) return
@@ -158,16 +165,73 @@ function Interview() {
     }
   }
 
+  // The interviewer's own verdict on the round. The API keys the response off
+  // the candidate and job rather than the interview id.
+  const submitInterviewerResponse = async (event) => {
+    event.preventDefault()
+    if (!selected) return
+    if (!responseComment.trim()) {
+      toast.warning('Add a comment before submitting your response.')
+      return
+    }
+
+    setSubmittingResponse(true)
+    try {
+      await axios.post(
+        ServerConfig.api.baseURL + ServerConfig.api.endpoints.SubmitInterviewerResponse,
+        {
+          candidateId: selected.candidateId || null,
+          jobCode: selected.jobCode || null,
+          interviewerComments: responseComment.trim(),
+          interviewStatus: INTERVIEW_COMPLETED,
+        },
+        authConfig,
+      )
+      toast.success('Response submitted. The candidate moves to the next round.')
+      setResponseOpen(false)
+      setResponseComment('')
+      closeForm()
+      await loadData()
+    } catch (error) {
+      const data = error.response?.data
+      toast.error(data?.message || (typeof data === 'string' ? data : 'Unable to submit your response.'))
+    } finally {
+      setSubmittingResponse(false)
+    }
+  }
+
   const monthLabel = visibleMonth.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })
   const todayKey = toDateInput(new Date().toISOString())
 
   // A completed interview is a record of what happened, not something still to
   // be arranged, so the panel shows it read-only instead of the reschedule form.
   const completed = isInterviewCompleted(selected)
+  // The assigned interviewer records the outcome rather than rearranging the
+  // slot, so their panel is read-only apart from the response actions.
+  const isInterviewer = isAssignedInterviewer(selected, signedInUserId)
+  const fieldsLocked = completed || isInterviewer
 
   return (
     <div className="min-h-full bg-slate-50 p-3 sm:p-5">
       <ToastContainer toasts={toasts} removeToast={removeToast} />
+
+      {responseOpen && selected && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">
+          <form onSubmit={submitInterviewerResponse} role="dialog" aria-modal="true" aria-label="Move to next round" className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-5 shadow-xl">
+            <h3 className="text-base font-extrabold text-slate-900">Move to next round</h3>
+            <p className="mt-1 text-xs font-semibold text-slate-500">{selected.candidateId} <span className="px-1">•</span> {selected.jobCode} <span className="px-1">•</span> Round {selected.interviewRound}</p>
+            <label className="mt-4 block">
+              <span className="mb-1.5 block text-xs font-bold text-slate-700">Interviewer comments</span>
+              <textarea value={responseComment} onChange={(event) => setResponseComment(event.target.value)} rows={5} placeholder="How did the candidate perform?" className="w-full rounded-lg border border-slate-200 px-3 py-2 text-xs outline-none focus:border-indigo-500" />
+            </label>
+            <div className="mt-4 flex gap-2">
+              <button type="button" onClick={() => setResponseOpen(false)} className="flex-1 rounded-lg border border-slate-200 px-4 py-2.5 text-sm font-bold text-slate-600 hover:bg-slate-100">Cancel</button>
+              <button type="submit" disabled={submittingResponse} className="flex-1 rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60">{submittingResponse ? 'Submitting...' : 'Submit'}</button>
+            </div>
+          </form>
+        </div>
+      )}
+
       <div className="mx-auto max-w-[1600px]">
         <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <div>
@@ -215,15 +279,21 @@ function Interview() {
                     familiar, but every field is disabled and the actions are
                     replaced by the interviewer's feedback. */}
                 <form onSubmit={submitSchedule} className="space-y-4">
-                  <label className="block"><span className="mb-1.5 block text-xs font-bold text-slate-700">Date</span><div className="relative"><FiCalendar className="absolute left-3 top-2.5 text-slate-400" size={16} /><input type="date" disabled={completed} value={form.scheduledDate} onChange={(event) => setForm((current) => ({ ...current, scheduledDate: event.target.value }))} className="w-full rounded-lg border border-slate-200 py-2 pl-9 pr-3 text-xs outline-none focus:border-indigo-500 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-500" /></div></label>
-                  <div className="grid grid-cols-2 gap-3"><label><span className="mb-1.5 block text-xs font-bold text-slate-700">Start time</span><div className="relative"><FiClock className="absolute left-3 top-2.5 text-slate-400" size={15} /><input type="time" disabled={completed} value={form.startTime} onChange={(event) => setForm((current) => ({ ...current, startTime: event.target.value }))} className="w-full rounded-lg border border-slate-200 py-2 pl-9 pr-2 text-xs outline-none focus:border-indigo-500 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-500" /></div></label><label><span className="mb-1.5 block text-xs font-bold text-slate-700">End time</span><input type="time" disabled={completed} value={form.endTime} onChange={(event) => setForm((current) => ({ ...current, endTime: event.target.value }))} className="w-full rounded-lg border border-slate-200 px-3 py-2 text-xs outline-none focus:border-indigo-500 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-500" /></label></div>
-                  <label className="block"><span className="mb-1.5 block text-xs font-bold text-slate-700">Interviewer</span><select value={form.interviewerId} disabled={completed} onChange={(event) => setForm((current) => ({ ...current, interviewerId: event.target.value }))} className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-xs outline-none focus:border-indigo-500 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-500"><option value="">Select interviewer</option>{users.map((user) => { const userId = user.id ?? user.userId; return <option key={userId} value={userId}>{userDisplayName(user)}</option> })}</select></label>
+                  <label className="block"><span className="mb-1.5 block text-xs font-bold text-slate-700">Date</span><div className="relative"><FiCalendar className="absolute left-3 top-2.5 text-slate-400" size={16} /><input type="date" disabled={fieldsLocked} value={form.scheduledDate} onChange={(event) => setForm((current) => ({ ...current, scheduledDate: event.target.value }))} className="w-full rounded-lg border border-slate-200 py-2 pl-9 pr-3 text-xs outline-none focus:border-indigo-500 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-500" /></div></label>
+                  <div className="grid grid-cols-2 gap-3"><label><span className="mb-1.5 block text-xs font-bold text-slate-700">Start time</span><div className="relative"><FiClock className="absolute left-3 top-2.5 text-slate-400" size={15} /><input type="time" disabled={fieldsLocked} value={form.startTime} onChange={(event) => setForm((current) => ({ ...current, startTime: event.target.value }))} className="w-full rounded-lg border border-slate-200 py-2 pl-9 pr-2 text-xs outline-none focus:border-indigo-500 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-500" /></div></label><label><span className="mb-1.5 block text-xs font-bold text-slate-700">End time</span><input type="time" disabled={fieldsLocked} value={form.endTime} onChange={(event) => setForm((current) => ({ ...current, endTime: event.target.value }))} className="w-full rounded-lg border border-slate-200 px-3 py-2 text-xs outline-none focus:border-indigo-500 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-500" /></label></div>
+                  <label className="block"><span className="mb-1.5 block text-xs font-bold text-slate-700">Interviewer</span><select value={form.interviewerId} disabled={fieldsLocked} onChange={(event) => setForm((current) => ({ ...current, interviewerId: event.target.value }))} className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-xs outline-none focus:border-indigo-500 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-500"><option value="">Select interviewer</option>{users.map((user) => { const userId = user.id ?? user.userId; return <option key={userId} value={userId}>{userDisplayName(user)}</option> })}</select></label>
 
                   {completed ? (
                     <>
                       <div className="flex items-center gap-2 rounded-lg border border-emerald-100 bg-emerald-50 p-3 text-xs font-bold text-emerald-700"><FiCheckCircle size={16} />Interview completed</div>
                       <div><span className="mb-1.5 block text-xs font-bold text-slate-700">Interviewer comments</span><p className="min-h-[72px] whitespace-pre-wrap rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs leading-relaxed text-slate-700">{selected.interviewerComments?.trim() || 'No comments were recorded.'}</p></div>
                       <button type="button" onClick={closeForm} className="w-full rounded-lg border border-slate-200 px-4 py-2.5 text-sm font-bold text-slate-600 hover:bg-slate-100">Close</button>
+                    </>
+                  ) : isInterviewer ? (
+                    <>
+                      <div className="rounded-lg border border-indigo-100 bg-indigo-50 p-3 text-xs text-indigo-700">You are the interviewer for this round. Record the outcome below.</div>
+                      <button type="button" onClick={() => setResponseOpen(true)} className="w-full rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-indigo-700">Move to Next Round</button>
+                      <button type="button" onClick={closeForm} className="w-full rounded-lg px-4 py-2 text-xs font-bold text-slate-500 hover:bg-slate-100">Cancel</button>
                     </>
                   ) : (
                     <>

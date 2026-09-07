@@ -8,6 +8,10 @@ import Interview from './Interview'
 vi.mock('axios')
 vi.mock('../Reuseble/UserAuthGuard', () => ({ useAuthGuard: () => 'test-token' }))
 
+// Signed-in user. Tests override userId to play recruiter or interviewer.
+const session = { userId: '999' }
+vi.mock('../Reuseble/authSession', () => ({ getAuthSession: () => session }))
+
 const INTERVIEWER = { id: 1012, firstName: 'Kiran', lastName: 'Singh' }
 
 // Put the interview in the month the calendar opens on, so its event is on screen.
@@ -50,7 +54,10 @@ async function openInterview(record) {
 }
 
 describe('Interview panel', () => {
-  beforeEach(() => vi.clearAllMocks())
+  beforeEach(() => {
+    vi.clearAllMocks()
+    session.userId = '999' // someone other than the assigned interviewer
+  })
   // No vitest setup file registers React Testing Library's automatic cleanup,
   // so unmount explicitly or the previous test's calendar stays in the DOM.
   afterEach(cleanup)
@@ -98,6 +105,57 @@ describe('Interview panel', () => {
     expect(screen.getByText(/interview completed/i)).toBeTruthy()
     expect(screen.getByText('Comment from the backend')).toBeTruthy()
     expect(screen.queryByRole('button', { name: /confirm reschedule/i })).toBeNull()
+  })
+
+  it('offers the reschedule form, not the response action, to a non-interviewer', async () => {
+    await openInterview(interviewRecord())
+
+    expect(await screen.findByRole('button', { name: /confirm reschedule/i })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /move to next round/i })).toBeNull()
+  })
+
+  it('offers the response action to the assigned interviewer, and locks the schedule fields', async () => {
+    session.userId = '1012' // matches the interview's Interviewer Id
+    await openInterview(interviewRecord())
+
+    const action = await screen.findByRole('button', { name: /move to next round/i })
+    expect(action).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /confirm reschedule/i })).toBeNull()
+
+    const panel = action.closest('form')
+    panel.querySelectorAll('input, select').forEach((field) => expect(field.disabled).toBe(true))
+  })
+
+  it('submits the interviewer comment to the response endpoint', async () => {
+    session.userId = '1012'
+    axios.post = vi.fn().mockResolvedValue({ data: {} })
+    await openInterview(interviewRecord())
+
+    fireEvent.click(await screen.findByRole('button', { name: /move to next round/i }))
+    const dialog = await screen.findByRole('dialog', { name: /move to next round/i })
+    fireEvent.change(dialog.querySelector('textarea'), { target: { value: 'Strong on fundamentals' } })
+    fireEvent.click(screen.getByRole('button', { name: /^submit$/i }))
+
+    await waitFor(() => expect(axios.post).toHaveBeenCalledTimes(1))
+    expect(axios.post.mock.calls[0][1]).toEqual({
+      candidateId: 'CID002',
+      jobCode: 'JOB003',
+      interviewerComments: 'Strong on fundamentals',
+      interviewStatus: '1',
+    })
+  })
+
+  it('refuses to submit an empty interviewer comment', async () => {
+    session.userId = '1012'
+    axios.post = vi.fn().mockResolvedValue({ data: {} })
+    await openInterview(interviewRecord())
+
+    fireEvent.click(await screen.findByRole('button', { name: /move to next round/i }))
+    await screen.findByRole('dialog', { name: /move to next round/i })
+    fireEvent.click(screen.getByRole('button', { name: /^submit$/i }))
+
+    await waitFor(() => expect(screen.getByText(/add a comment before submitting/i)).toBeTruthy())
+    expect(axios.post).not.toHaveBeenCalled()
   })
 
   it('does not invent a comment when the backend sends none', async () => {

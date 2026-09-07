@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   buildCalendarDays,
+  isAssignedInterviewer,
   isInterviewCompleted,
   normalizeInterview,
   toDateInput,
@@ -53,6 +54,21 @@ describe('interview utilities', () => {
     expect(isInterviewCompleted({ interviewStatus: '' })).toBe(false)
     expect(isInterviewCompleted({})).toBe(false)
     expect(isInterviewCompleted()).toBe(false)
+  })
+
+  it('matches the signed-in user against the assigned interviewer', () => {
+    // The interviewer id arrives as a number, the JWT claim as a string.
+    expect(isAssignedInterviewer({ interviewerId: 1012 }, '1012')).toBe(true)
+    expect(isAssignedInterviewer({ interviewerId: '1012' }, 1012)).toBe(true)
+  })
+
+  it('does not match a different user, or a missing id on either side', () => {
+    expect(isAssignedInterviewer({ interviewerId: 1012 }, '1010')).toBe(false)
+    expect(isAssignedInterviewer({ interviewerId: null }, '1012')).toBe(false)
+    expect(isAssignedInterviewer({ interviewerId: 1012 }, '')).toBe(false)
+    expect(isAssignedInterviewer({ interviewerId: 1012 }, null)).toBe(false)
+    expect(isAssignedInterviewer(null, '1012')).toBe(false)
+    expect(isAssignedInterviewer()).toBe(false)
   })
 
   it('normalizes date, time, and user labels', () => {

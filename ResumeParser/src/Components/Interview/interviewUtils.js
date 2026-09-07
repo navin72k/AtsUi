@@ -14,6 +14,16 @@ export function isInterviewCompleted(item = {}) {
   return status != null && String(status) === INTERVIEW_COMPLETED
 }
 
+// Only the interviewer assigned to an interview records its outcome. The API
+// sends the interviewer id as a number while the JWT claim is a string, so
+// compare as strings and treat a missing id on either side as no match.
+export function isAssignedInterviewer(item = {}, signedInUserId) {
+  const assigned = item?.interviewerId
+  if (assigned == null || assigned === '') return false
+  if (signedInUserId == null || signedInUserId === '') return false
+  return String(assigned) === String(signedInUserId)
+}
+
 export function normalizeInterview(item = {}) {
   return {
     id: item['Interview Id'] ?? item.id ?? null,

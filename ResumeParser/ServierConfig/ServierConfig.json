@@ -14,6 +14,7 @@
       "dashboard": "/api/v1/Dashboard/GetDashboardSummary",
       "dashboardAnalytics": "/api/v1/Dashboard/GetDashboardAnalytics",
       "GetInterviews": "/api/v1/Interview/GetInterviews",
+      "SubmitInterviewerResponse": "/InterviewSchedule/SubmitInterviewerResponse",
       "GetAllInterviewSchedules": "/InterviewSchedule/GetAll",
       "GetInterviewScheduleById": "/InterviewSchedule/GetById",
       "AddInterviewSchedule": "/InterviewSchedule/AddInterview",
