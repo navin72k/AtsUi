@@ -25,7 +25,7 @@ import { useToast, ToastContainer } from "../Reuseble/Toast";
 import { useAuthGuard } from "../Reuseble/UserAuthGuard";
 import Debounce from "../Reuseble/Debounce";
 import axios from "axios";
-import ServerConfig from "../../../ServierConfig/ServierConfig.json";
+import ServerConfig from "../../config";
 
 // ---- Status configuration -------------------------------------------------
 // Every status the business uses, grouped into a small set of visual

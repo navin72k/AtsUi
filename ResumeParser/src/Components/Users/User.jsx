@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo } from "react"
 import { useNavigate } from "react-router-dom"
 import axios from "axios"
-import ServerConfig from "../../../ServierConfig/ServierConfig.json"
+import ServerConfig from "../../config"
 import UserCard from "../Reuseble/UserCard"
 import { useToast, ToastContainer } from '../Reuseble/Toast'
 import { useAuthGuard } from "../Reuseble/UserAuthGuard"

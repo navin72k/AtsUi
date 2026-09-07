@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react"
 import { useNavigate } from "react-router-dom"
-import ServerConfig from "../../../ServierConfig/ServierConfig.json"
+import ServerConfig from "../../config"
 import { validators } from "../Reuseble/UserFormValidator"
 import { useAuthGuard } from "../Reuseble/UserAuthGuard"
 import { useToast, ToastContainer } from '../Reuseble/Toast'

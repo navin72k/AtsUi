@@ -6,7 +6,7 @@ import Debounce from "../Reuseble/Debounce";
 import DataGrid from '../Reuseble/DataGrid';
 import DocumentViewerModal from '../Reuseble/DocumentViewerModel'; // Import your new component
 import axios from "axios";
-import ServerConfig from "../../../ServierConfig/ServierConfig.json";
+import ServerConfig from "../../config";
 
 function UploadResume() {
     const [loading, setLoading] = useState(true);

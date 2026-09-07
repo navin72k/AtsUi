@@ -5,7 +5,7 @@ import {
   Bar, BarChart, CartesianGrid, Cell, Legend, Line, LineChart, Pie, PieChart,
   ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from 'recharts'
-import ServerConfig from '../../../ServierConfig/ServierConfig.json'
+import ServerConfig from '../../config'
 import { ToastContainer, useToast } from '../Reuseble/Toast'
 import { useAuthGuard } from '../Reuseble/UserAuthGuard'
 import { formatDateTime, localDate, normalizeAnalytics, normalizeDashboard } from './dashboardUtils'

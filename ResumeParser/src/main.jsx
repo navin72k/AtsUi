@@ -19,6 +19,7 @@ import Reports from './Components/Reports/Reports'
 import CandidateJobs from './Components/CandidatePortal/CandidateJobs'
 import { ProtectedRoute } from './Components/Reuseble/UserAuthGuard'
 import { RoleDashboard, RoleInterview } from './Components/Reuseble/RolePage'
+import { loadServerConfig } from './config'
 import './index.css'
 
 const router = createBrowserRouter(createRoutesFromElements(
@@ -50,8 +51,21 @@ const router = createBrowserRouter(createRoutesFromElements(
   </>
 ))
 
-createRoot(document.getElementById('root')).render(
-  <StrictMode>
-    <RouterProvider router={router} />
-  </StrictMode>,
-)
+// ServierConfig.json is fetched at runtime, so it must be in place before any
+// component reads an endpoint or baseURL from it.
+loadServerConfig()
+  .then(() => {
+    createRoot(document.getElementById('root')).render(
+      <StrictMode>
+        <RouterProvider router={router} />
+      </StrictMode>,
+    )
+  })
+  .catch((error) => {
+    console.error(error)
+    document.getElementById('root').innerHTML =
+      '<div style="font-family:system-ui;padding:2rem;color:#b91c1c">' +
+      '<h1 style="font-size:1.25rem;margin:0 0 .5rem">Configuration error</h1>' +
+      '<p style="margin:0;color:#374151">ServierConfig.json could not be loaded. ' +
+      'Check that it is present next to index.html on the server.</p></div>'
+  })

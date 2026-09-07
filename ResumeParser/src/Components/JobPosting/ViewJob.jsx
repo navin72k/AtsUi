@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { useAuthGuard } from "../Reuseble/UserAuthGuard"
 import { useToast, ToastContainer } from '../Reuseble/Toast'
-import serviceconf from '../../../ServierConfig/ServierConfig.json'
+import serviceconf from '../../config'
 import axios from 'axios'
 import CandidateGrid from '../Reuseble/CandidateMiniGrid'
 

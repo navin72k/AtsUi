@@ -1,6 +1,6 @@
 import { useMemo, useState, useEffect } from "react";
 import axios from "axios";
-import ServerConfig from "../../../ServierConfig/ServierConfig.json";
+import ServerConfig from "../../config";
 import maleImg from "../../assets/MaleUser.png";
 import femaleImg from "../../assets/FemaleUser.png";
 import userlogin from "../../assets/UserLogin.png";

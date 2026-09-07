@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import axios from "axios";
-import serverconfig from '../../../ServierConfig/ServierConfig.json'
+import serverconfig from '../../config'
 import { useToast, ToastContainer } from '../Reuseble/Toast'
 function CandidateRegister() {
     const navigate = useNavigate()  // ✅ moved inside component

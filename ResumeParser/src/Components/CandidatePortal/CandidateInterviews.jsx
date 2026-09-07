@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import axios from 'axios'
 import { FiCalendar, FiClock, FiUser } from 'react-icons/fi'
-import ServerConfig from '../../../ServierConfig/ServierConfig.json'
+import ServerConfig from '../../config'
 import { normalizeInterview, toDateInput, toTimeInput, INTERVIEW_STATUS } from '../Interview/interviewUtils'
 import { getAuthSession } from '../Reuseble/authSession'
 

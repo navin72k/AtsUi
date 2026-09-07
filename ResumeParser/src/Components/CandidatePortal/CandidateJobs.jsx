@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import axios from 'axios'
 import { FiBriefcase, FiMapPin, FiRefreshCw, FiSearch } from 'react-icons/fi'
-import ServerConfig from '../../../ServierConfig/ServierConfig.json'
+import ServerConfig from '../../config'
 import { getAuthSession } from '../Reuseble/authSession'
 
 const field = (job, ...keys) => keys.map((key) => job?.[key]).find((item) => item !== undefined && item !== null && item !== '')

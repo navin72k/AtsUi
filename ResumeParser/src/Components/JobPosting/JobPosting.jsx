@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom'
 import { useAuthGuard } from "../Reuseble/UserAuthGuard"
 import { useToast, ToastContainer } from '../Reuseble/Toast'
 import DataGrid from '../Reuseble/DataGrid'
-import serviceconf from '../../../ServierConfig/ServierConfig.json'
+import serviceconf from '../../config'
 import Debounce from '../Reuseble/Debounce'
 
 // Pipeline statuses (1:1 with ViewJob) — each dot links straight to ViewJob

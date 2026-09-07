@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import axios from 'axios'
-import serviceconf from '../../../ServierConfig/ServierConfig.json'
+import serviceconf from '../../config'
 
 function CandidateGrid({ jobId, status, token, toast, refreshKey, onStatusChanged }) {
     const [candidates, setCandidates] = useState([])

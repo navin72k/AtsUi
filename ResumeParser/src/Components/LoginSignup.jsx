@@ -5,7 +5,7 @@ import Email from '../assets/email.png'
 import Password from '../assets/password.png'   
 import User from '../assets/user.png'
 import axios from 'axios'
-import ServerConfig from '../../ServierConfig/ServierConfig.json'
+import ServerConfig from '../config'
 import { useToast, ToastContainer } from '../Components/Reuseble/Toast'
 
 function LoginSignup(){
