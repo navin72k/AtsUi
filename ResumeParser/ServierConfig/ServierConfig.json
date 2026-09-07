@@ -5,7 +5,7 @@
     "environment": "development"
   },
   "api": {
-    "baseURL": "",
+    "baseURL": "/AtsBackend",
     "version": "v1",
     "timeout": 10000,
     "retries": 3,

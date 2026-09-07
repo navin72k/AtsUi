@@ -49,6 +49,19 @@ const proxy = {
   '/JobApplication': backend,
 }
 
+// In production the API is an IIS child application mounted at a path on the
+// same site (api.baseURL, e.g. "/AtsBackend"), which is what keeps the app
+// same-origin. Dev has no such mount, so forward that prefix to proxyTarget and
+// strip it on the way through. This lets one ServierConfig.json work unchanged
+// in both places, instead of needing a hand edit after every deploy.
+const mountPath = ServerConfig.api.baseURL
+if (mountPath && mountPath.startsWith('/')) {
+  proxy[mountPath] = {
+    ...backend,
+    rewrite: (path) => path.slice(mountPath.length) || '/',
+  }
+}
+
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react(), tailwindcss(), serverConfigFile()],

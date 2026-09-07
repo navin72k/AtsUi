@@ -73,8 +73,20 @@ Two things to get right:
 the SPA fallback captures `/AtsBackend/...` calls and returns `index.html`
 instead of letting the API answer.
 
-Leave `api.baseURL` as `""` in the repo so `npm run dev` keeps using the Vite
-proxy; set `/AtsBackend` only in the deployed copy.
+`api.baseURL` is committed as `/AtsBackend` and works in **both** dev and
+production, so there is nothing to edit after a deploy:
+
+- **Production** — `/AtsBackend` is a real path on the same site, so the request
+  is same-origin and IIS routes it to the API application.
+- **Dev** — there is no such mount, so `vite.config.js` proxies that prefix to
+  `server.proxyTarget` and strips it on the way through.
+
+This matters because `dist/` is wiped on every build. Hand-editing
+`dist/ServierConfig.json` and then rebuilding or redeploying silently reverts
+it, which looks exactly like the config "not taking effect".
+
+If the API is ever mounted under a different alias, change `api.baseURL` and
+the `SkipBackend` rule in `public/web.config` together — they must match.
 
 ## CORS
 
