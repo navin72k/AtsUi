@@ -4,6 +4,16 @@ export const INTERVIEW_STATUS = {
   RESCHEDULED: 2,
 }
 
+// The API reports the outcome of an interview separately from its scheduling
+// state: "Interview Status" is "1" once the interview has been conducted, and
+// null while it is still upcoming. It arrives as a string, so compare loosely.
+export const INTERVIEW_COMPLETED = '1'
+
+export function isInterviewCompleted(item = {}) {
+  const status = item?.interviewStatus
+  return status != null && String(status) === INTERVIEW_COMPLETED
+}
+
 export function normalizeInterview(item = {}) {
   return {
     id: item['Interview Id'] ?? item.id ?? null,
@@ -19,6 +29,8 @@ export function normalizeInterview(item = {}) {
     modifiedDate: item['Modified Date'] ?? item.modifiedDate ?? null,
     modifiedBy: item['Modified By'] ?? item.modifiedBy ?? null,
     status: Number(item['Scheduled Status'] ?? item.scheduledStatus ?? 0),
+    interviewStatus: item['Interview Status'] ?? item.interviewStatus ?? null,
+    interviewerComments: item['Interviewer Comments'] ?? item.interviewerComments ?? null,
   }
 }
 

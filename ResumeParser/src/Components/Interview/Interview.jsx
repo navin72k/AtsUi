@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import axios from 'axios'
-import { FiCalendar, FiChevronLeft, FiChevronRight, FiClock, FiSearch, FiUser, FiX } from 'react-icons/fi'
+import { FiCalendar, FiCheckCircle, FiChevronLeft, FiChevronRight, FiClock, FiSearch, FiUser, FiX } from 'react-icons/fi'
 import ServerConfig from '../../config'
 import { ToastContainer, useToast } from '../Reuseble/Toast'
 import { useAuthGuard } from '../Reuseble/UserAuthGuard'
 import {
   buildCalendarDays,
   INTERVIEW_STATUS,
+  isInterviewCompleted,
   normalizeInterview,
   toDateInput,
   toTimeInput,
@@ -105,6 +106,10 @@ function Interview() {
 
   const submitSchedule = async (event) => {
     event.preventDefault()
+    if (isInterviewCompleted(selected)) {
+      toast.warning('This interview is already completed and can no longer be rescheduled.')
+      return
+    }
     if (!selected || !form.scheduledDate || !form.startTime || !form.endTime || !form.interviewerId) {
       toast.warning('Select an interviewer, date, start time, and end time.')
       return
@@ -150,6 +155,16 @@ function Interview() {
 
   const monthLabel = visibleMonth.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })
   const todayKey = toDateInput(new Date().toISOString())
+
+  // A completed interview is a record of what happened, not something still to
+  // be arranged, so the panel shows it read-only instead of the reschedule form.
+  const completed = isInterviewCompleted(selected)
+  const interviewerName = useMemo(() => {
+    if (!selected) return ''
+    const match = users.find((user) => String(user.id ?? user.userId) === String(selected.interviewerId))
+    if (match) return userDisplayName(match)
+    return selected.interviewerId ? `User ${selected.interviewerId}` : 'Not assigned'
+  }, [selected, users])
 
   return (
     <div className="min-h-full bg-slate-50 p-3 sm:p-5">
@@ -197,6 +212,19 @@ function Interview() {
             {selected && (
               <aside className="border-t border-slate-200 bg-white p-5 xl:border-l xl:border-t-0">
                 <div className="mb-5 flex items-start justify-between"><div><p className="text-lg font-extrabold text-slate-900">{selected.candidateId}</p><p className="mt-1 text-xs font-semibold text-slate-500">{selected.jobCode} <span className="px-1">•</span> Round {selected.interviewRound}</p></div><button type="button" onClick={closeForm} className="rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700" aria-label="Close schedule panel"><FiX size={18} /></button></div>
+                {completed ? (
+                  <div className="space-y-4">
+                    <div className="flex items-center gap-2 rounded-lg border border-emerald-100 bg-emerald-50 p-3 text-xs font-bold text-emerald-700"><FiCheckCircle size={16} />Interview completed</div>
+                    <div><span className="mb-1.5 block text-xs font-bold text-slate-700">Date</span><p className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700">{toDateInput(selected.scheduledDate) || 'Not recorded'}</p></div>
+                    <div className="grid grid-cols-2 gap-3">
+                      <div><span className="mb-1.5 block text-xs font-bold text-slate-700">Start time</span><p className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700">{toTimeInput(selected.startTime) || 'Not recorded'}</p></div>
+                      <div><span className="mb-1.5 block text-xs font-bold text-slate-700">End time</span><p className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700">{toTimeInput(selected.endTime) || 'Not recorded'}</p></div>
+                    </div>
+                    <div><span className="mb-1.5 block text-xs font-bold text-slate-700">Interviewer</span><p className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700">{interviewerName}</p></div>
+                    <div><span className="mb-1.5 block text-xs font-bold text-slate-700">Interviewer comments</span><p className="min-h-[72px] whitespace-pre-wrap rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs leading-relaxed text-slate-700">{selected.interviewerComments?.trim() || 'No comments were recorded.'}</p></div>
+                    <button type="button" onClick={closeForm} className="w-full rounded-lg border border-slate-200 px-4 py-2.5 text-sm font-bold text-slate-600 hover:bg-slate-100">Close</button>
+                  </div>
+                ) : (
                 <form onSubmit={submitSchedule} className="space-y-4">
                   <label className="block"><span className="mb-1.5 block text-xs font-bold text-slate-700">Date</span><div className="relative"><FiCalendar className="absolute left-3 top-2.5 text-slate-400" size={16} /><input type="date" value={form.scheduledDate} onChange={(event) => setForm((current) => ({ ...current, scheduledDate: event.target.value }))} className="w-full rounded-lg border border-slate-200 py-2 pl-9 pr-3 text-xs outline-none focus:border-indigo-500" /></div></label>
                   <div className="grid grid-cols-2 gap-3"><label><span className="mb-1.5 block text-xs font-bold text-slate-700">Start time</span><div className="relative"><FiClock className="absolute left-3 top-2.5 text-slate-400" size={15} /><input type="time" value={form.startTime} onChange={(event) => setForm((current) => ({ ...current, startTime: event.target.value }))} className="w-full rounded-lg border border-slate-200 py-2 pl-9 pr-2 text-xs outline-none focus:border-indigo-500" /></div></label><label><span className="mb-1.5 block text-xs font-bold text-slate-700">End time</span><input type="time" value={form.endTime} onChange={(event) => setForm((current) => ({ ...current, endTime: event.target.value }))} className="w-full rounded-lg border border-slate-200 px-3 py-2 text-xs outline-none focus:border-indigo-500" /></label></div>
@@ -205,6 +233,7 @@ function Interview() {
                   <button type="submit" disabled={saving} className="w-full rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60">{saving ? 'Saving...' : selected.status === INTERVIEW_STATUS.PENDING ? 'Confirm Schedule' : 'Confirm Reschedule'}</button>
                   <button type="button" onClick={closeForm} className="w-full rounded-lg px-4 py-2 text-xs font-bold text-slate-500 hover:bg-slate-100">Cancel</button>
                 </form>
+                )}
               </aside>
             )}
           </div>

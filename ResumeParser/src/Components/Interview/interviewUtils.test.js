@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { buildCalendarDays, normalizeInterview, toDateInput, toTimeInput, userDisplayName } from './interviewUtils'
+import {
+  buildCalendarDays,
+  isInterviewCompleted,
+  normalizeInterview,
+  toDateInput,
+  toTimeInput,
+  userDisplayName,
+} from './interviewUtils'
 
 describe('interview utilities', () => {
   it('normalizes the API response with spaced keys', () => {
@@ -16,6 +23,36 @@ describe('interview utilities', () => {
     expect(days).toHaveLength(42)
     expect(days[0].key).toBe('2026-09-27')
     expect(days[41].key).toBe('2026-11-07')
+  })
+
+  it('keeps the interviewer feedback fields from the API', () => {
+    expect(normalizeInterview({
+      'Interview Id': 3,
+      'Scheduled Status': 1,
+      'Interview Status': '1',
+      'Interviewer Comments': 'He perfomed well',
+    })).toMatchObject({ interviewStatus: '1', interviewerComments: 'He perfomed well' })
+  })
+
+  it('defaults the feedback fields when the API omits them', () => {
+    expect(normalizeInterview({ 'Interview Id': 5 })).toMatchObject({
+      interviewStatus: null,
+      interviewerComments: null,
+    })
+  })
+
+  it('treats an interview status of 1 as completed, in either type', () => {
+    expect(isInterviewCompleted({ interviewStatus: '1' })).toBe(true)
+    expect(isInterviewCompleted({ interviewStatus: 1 })).toBe(true)
+  })
+
+  it('does not treat a missing or other interview status as completed', () => {
+    expect(isInterviewCompleted({ interviewStatus: null })).toBe(false)
+    expect(isInterviewCompleted({ interviewStatus: undefined })).toBe(false)
+    expect(isInterviewCompleted({ interviewStatus: '0' })).toBe(false)
+    expect(isInterviewCompleted({ interviewStatus: '' })).toBe(false)
+    expect(isInterviewCompleted({})).toBe(false)
+    expect(isInterviewCompleted()).toBe(false)
   })
 
   it('normalizes date, time, and user labels', () => {
