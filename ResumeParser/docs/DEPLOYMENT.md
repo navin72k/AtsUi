@@ -36,6 +36,46 @@ redeploy. Only two sections are read by the UI:
 `server.cors` has never had any effect — a browser app cannot grant itself CORS
 permission; only the API can (see below).
 
+## API mounted as a child application (current setup)
+
+The API runs as an IIS application nested inside the UI site:
+
+```
+Site AtsUI            physical: C:\inetpub\wwwroot\AtsUI\dist      URL: /
+  └─ app AtsBackend   physical: C:\inetpub\wwwroot\AtsUI\MiddleWare  URL: /AtsBackend
+```
+
+UI and API share one origin and one port, so **no proxy, no ARR and no CORS
+configuration are involved at all**. Point the app at the backend by setting
+its URL path in the deployed `ServierConfig.json`:
+
+```json
+"api": { "baseURL": "/AtsBackend", ... }
+```
+
+Edit that on the server and reload — no rebuild. Requests then resolve as
+`/AtsBackend` + `/api/V1/Authentication/Token`.
+
+Two things to get right:
+
+- **Use the application ALIAS, not the folder name.** The URL path is
+  `/AtsBackend` (what IIS Manager shows in the tree). `MiddleWare` is only the
+  physical folder and means nothing to the browser. Confirm the alias with
+  `Get-WebApplication`.
+- **`server.proxyTarget` is not the setting to change.** It is read only by
+  `vite.config.js` for the local dev proxy and has no effect on IIS. It must
+  stay an absolute URL; setting it to a relative value like `"MiddleWare"`
+  makes every dev request fail with `502` and
+  `getaddrinfo ENOTFOUND base.invalid`.
+
+`dist/web.config` must also keep the `SkipBackend` rule ahead of
+`SpaFallback`. Rewrite rules are inherited by child applications, so without it
+the SPA fallback captures `/AtsBackend/...` calls and returns `index.html`
+instead of letting the API answer.
+
+Leave `api.baseURL` as `""` in the repo so `npm run dev` keeps using the Vite
+proxy; set `/AtsBackend` only in the deployed copy.
+
 ## CORS
 
 The app is designed so CORS never applies. `api.baseURL` is `""`, so every
@@ -103,6 +143,73 @@ app.MapFallbackToFile("index.html");
 ```
 
 - Make sure `ServierConfig.json` is still served and not aggressively cached.
+
+## Troubleshooting
+
+### `ERR_UNSAFE_PORT` in the browser
+
+The site is bound to a port Chrome and Edge refuse to connect to. Port 123
+(NTP) is one of them; so are 87, 95, 101, 110, 143, 465, 587, 993, 995 and
+6000. The request never reaches IIS. Rebind the site to 8080, 5000 or 80.
+
+### `HTTP 500.19` with error code `0x8007000d`
+
+IIS does not recognise a section in `web.config` — almost always `<rewrite>`,
+because the **URL Rewrite module is not installed**. The Config Source box
+shows `-1:` / `0:` rather than an offending line, which distinguishes this from
+a genuine XML error.
+
+Install URL Rewrite and ARR (see above), then `iisreset`. Confirm with:
+
+```powershell
+Get-WebGlobalModule | Where-Object Name -match 'Rewrite|ApplicationRequestRouting'
+```
+
+To get the app loading before the modules are installed, copy
+`docs/iis/web.config.no-rewrite.xml` over `dist\web.config` as a stopgap. It
+drops the API proxy entirely and serves client-side routes with a 404 status,
+so it is for verification only.
+
+### `HTTP 500.19` with error code `0x80070021`
+
+A configuration section is locked at server level. Unlock it on the server node
+with, for example:
+
+```
+%windir%\system32\inetsrv\appcmd unlock config /section:system.webServer/httpErrors
+```
+
+### API calls return `404.4` with a physical path under `dist\api\...`
+
+For example, requesting `/api/V1/Authentication/Token` fails with handler
+`StaticFile` and physical path `C:\...\dist\api\V1\Authentication\Token`.
+
+That physical path is the proof: the request was never proxied. IIS fell
+through to the static file handler and looked for a file on disk that does not
+exist. The `ApiReverseProxy` rule did not fire. In order of likelihood:
+
+1. **ARR proxying is not enabled.** URL Rewrite can parse a rule that rewrites
+   to an absolute URL, but without ARR proxy enabled it cannot perform the
+   forward, and the request falls through to static handling. Check and fix:
+
+   ```powershell
+   (Get-WebConfiguration -Filter 'system.webServer/proxy' -PSPath 'MACHINE/WEBROOT/APPHOST').enabled
+   & "$env:windir\system32\inetsrv\appcmd.exe" set config -section:system.webServer/proxy /enabled:"True" /commit:apphost
+   iisreset
+   ```
+
+2. **The deployed `web.config` has no proxy rule** — for example the
+   `docs/iis/web.config.no-rewrite.xml` stopgap is still in place, or the
+   folder was deployed from a build made before `public/web.config` existed.
+   Confirm the deployed file contains an `ApiReverseProxy` rule.
+
+3. **ARR is not installed at all**, even though URL Rewrite is.
+
+### API calls return `502.3`
+
+ARR reached the backend but rejected its TLS certificate, or the backend is
+unreachable. Proxy to an `http://` address internally, or install a trusted
+certificate.
 
 ## Verifying a deployment
 

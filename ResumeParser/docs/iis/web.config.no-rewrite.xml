@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  FALLBACK web.config for an IIS server WITHOUT the URL Rewrite module.
+
+  Use this only to get the app loading while URL Rewrite / ARR are being
+  installed. To use it, copy this file over dist\web.config on the server and
+  rename it to web.config.
+
+  What you lose compared to the real public/web.config:
+
+    * NO API reverse proxy. Requests to /api, /InterviewSchedule and
+      /JobApplication are NOT forwarded anywhere, so every API call will fail.
+      Reverse proxying is impossible without URL Rewrite + ARR — the only
+      alternative is enabling CORS on the backend and pointing api.baseURL at
+      it, which then requires the API to answer preflight OPTIONS requests.
+
+    * Client-side routes are served through the 404 handler rather than a
+      rewrite, so deep links return index.html with a 404 status code instead
+      of 200. The app renders correctly, but the status line is wrong, which
+      matters for crawlers and monitoring.
+
+  Once URL Rewrite and ARR are installed, go back to the generated
+  dist\web.config and delete this one.
+-->
+<configuration>
+
+  <!-- ServierConfig.json is edited per environment; never serve a stale copy. -->
+  <location path="ServierConfig.json">
+    <system.webServer>
+      <staticContent>
+        <clientCache cacheControlMode="DisableCache" />
+      </staticContent>
+    </system.webServer>
+  </location>
+
+  <system.webServer>
+    <!-- Poor man's SPA fallback: hand unmatched paths to index.html so React
+         Router can resolve them. Needs no extra IIS modules. -->
+    <httpErrors errorMode="Custom" existingResponse="Replace">
+      <remove statusCode="404" subStatusCode="-1" />
+      <error statusCode="404" subStatusCode="-1" path="/index.html" responseMode="ExecuteURL" />
+    </httpErrors>
+  </system.webServer>
+</configuration>
