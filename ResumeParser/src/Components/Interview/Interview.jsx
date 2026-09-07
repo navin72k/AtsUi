@@ -93,7 +93,12 @@ function Interview() {
         ServerConfig.api.baseURL + ServerConfig.api.endpoints.GetInterviewScheduleById,
         { ...authConfig, params: { id: item.id } },
       )
-      populateForm(normalizeInterview(response.data))
+      const detail = normalizeInterview(response.data)
+      // GetById returns a different shape to GetAll and can omit the interview
+      // status, so keep the one the calendar record already carries rather than
+      // letting the refetch blank out a completed interview. Only the status is
+      // carried over — the comment itself always comes from the backend.
+      populateForm({ ...detail, interviewStatus: detail.interviewStatus ?? item.interviewStatus })
     } catch {
       toast.error('Unable to load the latest interview details.')
     }
@@ -159,12 +164,6 @@ function Interview() {
   // A completed interview is a record of what happened, not something still to
   // be arranged, so the panel shows it read-only instead of the reschedule form.
   const completed = isInterviewCompleted(selected)
-  const interviewerName = useMemo(() => {
-    if (!selected) return ''
-    const match = users.find((user) => String(user.id ?? user.userId) === String(selected.interviewerId))
-    if (match) return userDisplayName(match)
-    return selected.interviewerId ? `User ${selected.interviewerId}` : 'Not assigned'
-  }, [selected, users])
 
   return (
     <div className="min-h-full bg-slate-50 p-3 sm:p-5">
@@ -200,11 +199,11 @@ function Interview() {
 
             <section className="min-w-0 overflow-x-auto">
               <div className="min-w-[650px]">
-                <div className="border-b border-slate-200 px-5 py-4"><h2 className="text-lg font-extrabold text-slate-900">{monthLabel}</h2><div className="mt-2 flex gap-4 text-[11px] font-semibold text-slate-500"><span><i className="mr-1 inline-block h-2 w-2 rounded-full bg-blue-500" />Scheduled</span><span><i className="mr-1 inline-block h-2 w-2 rounded-full bg-violet-500" />Rescheduled</span></div></div>
+                <div className="border-b border-slate-200 px-5 py-4"><h2 className="text-lg font-extrabold text-slate-900">{monthLabel}</h2><div className="mt-2 flex gap-4 text-[11px] font-semibold text-slate-500"><span><i className="mr-1 inline-block h-2 w-2 rounded-full bg-blue-500" />Scheduled</span><span><i className="mr-1 inline-block h-2 w-2 rounded-full bg-violet-500" />Rescheduled</span><span><i className="mr-1 inline-block h-2 w-2 rounded-full bg-emerald-500" />Completed</span></div></div>
                 <div className="grid grid-cols-7 border-b border-slate-200 bg-slate-50">{['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((day) => <div key={day} className="px-2 py-3 text-center text-xs font-bold text-slate-600">{day}</div>)}</div>
                 <div className="grid grid-cols-7">{calendarDays.map((day) => {
                   const dayEvents = scheduled.filter((item) => toDateInput(item.scheduledDate) === day.key)
-                  return <div key={day.key} className={`min-h-24 border-b border-r border-slate-100 p-1.5 ${day.inMonth ? 'bg-white' : 'bg-slate-50/70'}`}><div className={`mb-1 flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold ${day.key === todayKey ? 'bg-indigo-600 text-white' : day.inMonth ? 'text-slate-700' : 'text-slate-300'}`}>{day.date.getDate()}</div><div className="space-y-1">{dayEvents.map((item) => <button key={item.id} type="button" onClick={() => selectScheduledInterview(item)} className={`w-full rounded-md border-l-4 px-1.5 py-1 text-left text-[10px] leading-tight ${item.status === INTERVIEW_STATUS.RESCHEDULED ? 'border-violet-500 bg-violet-50 text-violet-800' : 'border-blue-500 bg-blue-50 text-blue-800'}`}><span className="block font-bold">{toTimeInput(item.startTime) || 'Time pending'}</span><span className="block truncate">{item.candidateId}</span><span className="block truncate opacity-75">{item.jobCode}</span></button>)}</div></div>
+                  return <div key={day.key} className={`min-h-24 border-b border-r border-slate-100 p-1.5 ${day.inMonth ? 'bg-white' : 'bg-slate-50/70'}`}><div className={`mb-1 flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold ${day.key === todayKey ? 'bg-indigo-600 text-white' : day.inMonth ? 'text-slate-700' : 'text-slate-300'}`}>{day.date.getDate()}</div><div className="space-y-1">{dayEvents.map((item) => <button key={item.id} type="button" onClick={() => selectScheduledInterview(item)} className={`w-full rounded-md border-l-4 px-1.5 py-1 text-left text-[10px] leading-tight ${isInterviewCompleted(item) ? 'border-emerald-500 bg-emerald-50 text-emerald-800' : item.status === INTERVIEW_STATUS.RESCHEDULED ? 'border-violet-500 bg-violet-50 text-violet-800' : 'border-blue-500 bg-blue-50 text-blue-800'}`}><span className="block font-bold">{toTimeInput(item.startTime) || 'Time pending'}</span><span className="block truncate">{item.candidateId}</span><span className="block truncate opacity-75">{item.jobCode}</span></button>)}</div></div>
                 })}</div>
               </div>
             </section>
@@ -212,28 +211,28 @@ function Interview() {
             {selected && (
               <aside className="border-t border-slate-200 bg-white p-5 xl:border-l xl:border-t-0">
                 <div className="mb-5 flex items-start justify-between"><div><p className="text-lg font-extrabold text-slate-900">{selected.candidateId}</p><p className="mt-1 text-xs font-semibold text-slate-500">{selected.jobCode} <span className="px-1">•</span> Round {selected.interviewRound}</p></div><button type="button" onClick={closeForm} className="rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700" aria-label="Close schedule panel"><FiX size={18} /></button></div>
-                {completed ? (
-                  <div className="space-y-4">
-                    <div className="flex items-center gap-2 rounded-lg border border-emerald-100 bg-emerald-50 p-3 text-xs font-bold text-emerald-700"><FiCheckCircle size={16} />Interview completed</div>
-                    <div><span className="mb-1.5 block text-xs font-bold text-slate-700">Date</span><p className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700">{toDateInput(selected.scheduledDate) || 'Not recorded'}</p></div>
-                    <div className="grid grid-cols-2 gap-3">
-                      <div><span className="mb-1.5 block text-xs font-bold text-slate-700">Start time</span><p className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700">{toTimeInput(selected.startTime) || 'Not recorded'}</p></div>
-                      <div><span className="mb-1.5 block text-xs font-bold text-slate-700">End time</span><p className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700">{toTimeInput(selected.endTime) || 'Not recorded'}</p></div>
-                    </div>
-                    <div><span className="mb-1.5 block text-xs font-bold text-slate-700">Interviewer</span><p className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700">{interviewerName}</p></div>
-                    <div><span className="mb-1.5 block text-xs font-bold text-slate-700">Interviewer comments</span><p className="min-h-[72px] whitespace-pre-wrap rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs leading-relaxed text-slate-700">{selected.interviewerComments?.trim() || 'No comments were recorded.'}</p></div>
-                    <button type="button" onClick={closeForm} className="w-full rounded-lg border border-slate-200 px-4 py-2.5 text-sm font-bold text-slate-600 hover:bg-slate-100">Close</button>
-                  </div>
-                ) : (
+                {/* A completed interview keeps the same layout so the details stay
+                    familiar, but every field is disabled and the actions are
+                    replaced by the interviewer's feedback. */}
                 <form onSubmit={submitSchedule} className="space-y-4">
-                  <label className="block"><span className="mb-1.5 block text-xs font-bold text-slate-700">Date</span><div className="relative"><FiCalendar className="absolute left-3 top-2.5 text-slate-400" size={16} /><input type="date" value={form.scheduledDate} onChange={(event) => setForm((current) => ({ ...current, scheduledDate: event.target.value }))} className="w-full rounded-lg border border-slate-200 py-2 pl-9 pr-3 text-xs outline-none focus:border-indigo-500" /></div></label>
-                  <div className="grid grid-cols-2 gap-3"><label><span className="mb-1.5 block text-xs font-bold text-slate-700">Start time</span><div className="relative"><FiClock className="absolute left-3 top-2.5 text-slate-400" size={15} /><input type="time" value={form.startTime} onChange={(event) => setForm((current) => ({ ...current, startTime: event.target.value }))} className="w-full rounded-lg border border-slate-200 py-2 pl-9 pr-2 text-xs outline-none focus:border-indigo-500" /></div></label><label><span className="mb-1.5 block text-xs font-bold text-slate-700">End time</span><input type="time" value={form.endTime} onChange={(event) => setForm((current) => ({ ...current, endTime: event.target.value }))} className="w-full rounded-lg border border-slate-200 px-3 py-2 text-xs outline-none focus:border-indigo-500" /></label></div>
-                  <label className="block"><span className="mb-1.5 block text-xs font-bold text-slate-700">Interviewer</span><select value={form.interviewerId} onChange={(event) => setForm((current) => ({ ...current, interviewerId: event.target.value }))} className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-xs outline-none focus:border-indigo-500"><option value="">Select interviewer</option>{users.map((user) => { const userId = user.id ?? user.userId; return <option key={userId} value={userId}>{userDisplayName(user)}</option> })}</select></label>
-                  <div className={`rounded-lg border p-3 text-xs ${selected.status === INTERVIEW_STATUS.PENDING ? 'border-blue-100 bg-blue-50 text-blue-700' : 'border-violet-100 bg-violet-50 text-violet-700'}`}>{selected.status === INTERVIEW_STATUS.PENDING ? 'This interview has not been scheduled yet.' : 'Saving will mark this interview as rescheduled.'}</div>
-                  <button type="submit" disabled={saving} className="w-full rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60">{saving ? 'Saving...' : selected.status === INTERVIEW_STATUS.PENDING ? 'Confirm Schedule' : 'Confirm Reschedule'}</button>
-                  <button type="button" onClick={closeForm} className="w-full rounded-lg px-4 py-2 text-xs font-bold text-slate-500 hover:bg-slate-100">Cancel</button>
+                  <label className="block"><span className="mb-1.5 block text-xs font-bold text-slate-700">Date</span><div className="relative"><FiCalendar className="absolute left-3 top-2.5 text-slate-400" size={16} /><input type="date" disabled={completed} value={form.scheduledDate} onChange={(event) => setForm((current) => ({ ...current, scheduledDate: event.target.value }))} className="w-full rounded-lg border border-slate-200 py-2 pl-9 pr-3 text-xs outline-none focus:border-indigo-500 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-500" /></div></label>
+                  <div className="grid grid-cols-2 gap-3"><label><span className="mb-1.5 block text-xs font-bold text-slate-700">Start time</span><div className="relative"><FiClock className="absolute left-3 top-2.5 text-slate-400" size={15} /><input type="time" disabled={completed} value={form.startTime} onChange={(event) => setForm((current) => ({ ...current, startTime: event.target.value }))} className="w-full rounded-lg border border-slate-200 py-2 pl-9 pr-2 text-xs outline-none focus:border-indigo-500 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-500" /></div></label><label><span className="mb-1.5 block text-xs font-bold text-slate-700">End time</span><input type="time" disabled={completed} value={form.endTime} onChange={(event) => setForm((current) => ({ ...current, endTime: event.target.value }))} className="w-full rounded-lg border border-slate-200 px-3 py-2 text-xs outline-none focus:border-indigo-500 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-500" /></label></div>
+                  <label className="block"><span className="mb-1.5 block text-xs font-bold text-slate-700">Interviewer</span><select value={form.interviewerId} disabled={completed} onChange={(event) => setForm((current) => ({ ...current, interviewerId: event.target.value }))} className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-xs outline-none focus:border-indigo-500 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-500"><option value="">Select interviewer</option>{users.map((user) => { const userId = user.id ?? user.userId; return <option key={userId} value={userId}>{userDisplayName(user)}</option> })}</select></label>
+
+                  {completed ? (
+                    <>
+                      <div className="flex items-center gap-2 rounded-lg border border-emerald-100 bg-emerald-50 p-3 text-xs font-bold text-emerald-700"><FiCheckCircle size={16} />Interview completed</div>
+                      <div><span className="mb-1.5 block text-xs font-bold text-slate-700">Interviewer comments</span><p className="min-h-[72px] whitespace-pre-wrap rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs leading-relaxed text-slate-700">{selected.interviewerComments?.trim() || 'No comments were recorded.'}</p></div>
+                      <button type="button" onClick={closeForm} className="w-full rounded-lg border border-slate-200 px-4 py-2.5 text-sm font-bold text-slate-600 hover:bg-slate-100">Close</button>
+                    </>
+                  ) : (
+                    <>
+                      <div className={`rounded-lg border p-3 text-xs ${selected.status === INTERVIEW_STATUS.PENDING ? 'border-blue-100 bg-blue-50 text-blue-700' : 'border-violet-100 bg-violet-50 text-violet-700'}`}>{selected.status === INTERVIEW_STATUS.PENDING ? 'This interview has not been scheduled yet.' : 'Saving will mark this interview as rescheduled.'}</div>
+                      <button type="submit" disabled={saving} className="w-full rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60">{saving ? 'Saving...' : selected.status === INTERVIEW_STATUS.PENDING ? 'Confirm Schedule' : 'Confirm Reschedule'}</button>
+                      <button type="button" onClick={closeForm} className="w-full rounded-lg px-4 py-2 text-xs font-bold text-slate-500 hover:bg-slate-100">Cancel</button>
+                    </>
+                  )}
                 </form>
-                )}
               </aside>
             )}
           </div>

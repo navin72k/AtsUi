@@ -72,10 +72,48 @@ describe('Interview panel', () => {
     expect(screen.getByText('He perfomed well')).toBeTruthy()
     expect(screen.getByText('Kiran Singh')).toBeTruthy()
 
-    // No way to edit or resubmit a completed interview.
+    // Every scheduling field stays visible but is locked.
+    const panel = screen.getByRole('button', { name: /^close$/i }).closest('form')
+    panel.querySelectorAll('input, select').forEach((field) => expect(field.disabled).toBe(true))
+
+    // And there is no way to resubmit it.
     expect(screen.queryByRole('button', { name: /confirm reschedule/i })).toBeNull()
     expect(screen.queryByRole('button', { name: /confirm schedule/i })).toBeNull()
-    expect(document.querySelectorAll('input, select')).toHaveLength(1) // the search box only
+  })
+
+  it('keeps the completed state when the by-id refetch omits the interview status', async () => {
+    // GetAll reports the interview as completed; GetById returns a leaner shape
+    // without the status, but does carry the interviewer's comment.
+    const listRecord = interviewRecord({ 'Interview Status': '1' })
+    const detailRecord = interviewRecord({ 'Interviewer Comments': 'Comment from the backend' })
+    axios.get = vi.fn()
+      .mockResolvedValueOnce({ data: [listRecord] })
+      .mockResolvedValueOnce({ data: [INTERVIEWER] })
+      .mockResolvedValueOnce({ data: detailRecord })
+
+    render(<MemoryRouter><Interview /></MemoryRouter>)
+    fireEvent.click(await screen.findByRole('button', { name: /CID002/ }))
+
+    await waitFor(() => expect(axios.get).toHaveBeenCalledTimes(3))
+    expect(screen.getByText(/interview completed/i)).toBeTruthy()
+    expect(screen.getByText('Comment from the backend')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /confirm reschedule/i })).toBeNull()
+  })
+
+  it('does not invent a comment when the backend sends none', async () => {
+    const listRecord = interviewRecord({ 'Interview Status': '1', 'Interviewer Comments': 'Stale list comment' })
+    const detailRecord = interviewRecord({ 'Interviewer Comments': null })
+    axios.get = vi.fn()
+      .mockResolvedValueOnce({ data: [listRecord] })
+      .mockResolvedValueOnce({ data: [INTERVIEWER] })
+      .mockResolvedValueOnce({ data: detailRecord })
+
+    render(<MemoryRouter><Interview /></MemoryRouter>)
+    fireEvent.click(await screen.findByRole('button', { name: /CID002/ }))
+
+    await waitFor(() => expect(axios.get).toHaveBeenCalledTimes(3))
+    expect(screen.getByText(/interview completed/i)).toBeTruthy()
+    expect(screen.queryByText('Stale list comment')).toBeNull()
   })
 
   it('explains that comments are absent when the interviewer left none', async () => {
