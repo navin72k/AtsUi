@@ -2,16 +2,20 @@ import { useEffect, useState } from 'react'
 import axios from 'axios'
 import serviceconf from '../../config'
 
-function CandidateGrid({ jobId, status, token, toast, refreshKey, onStatusChanged }) {
+function CandidateGrid({ jobId, status, token, toast, refreshKey, onStatusChanged, onLoaded }) {
     const [candidates, setCandidates] = useState([])
     const [loading, setLoading] = useState(false)
     const [updatingId, setUpdatingId] = useState(null)
 
+    // Where each stage advances to. The label is the destination stage, and the
+    // id is what ChangeApplicationStatus expects for it. A stage that is absent
+    // falls back to Inprogress; one mapped to null offers no advance at all.
     const primaryActions = {
         Stagged: { id: 1, label: "Inprogress" },
         Inprogress: { id: 2, label: "Shortlist" },
         Shortlist: { id: 4, label: "Interview" },
-        "Interview Process": null
+        "Interview Process": null,
+        "Move To Hr Process": { id: 6, label: "Offer Letter Release" }
     }
     const primaryAction = Object.hasOwn(primaryActions, status)
         ? primaryActions[status]
@@ -27,7 +31,11 @@ function CandidateGrid({ jobId, status, token, toast, refreshKey, onStatusChange
         })
         .then((res) => {
             const data = Array.isArray(res.data) ? res.data : [res.data]
-            setCandidates(res.data ? data : [])
+            const rows = res.data ? data : []
+            setCandidates(rows)
+            // These rows are the truth for this stage, so report the real total
+            // rather than leaving the chip to the summary endpoint alone.
+            onLoaded?.(rows.length)
         })
         .catch((err) => {
             toast.error("Failed to load candidate list.")
@@ -36,7 +44,7 @@ function CandidateGrid({ jobId, status, token, toast, refreshKey, onStatusChange
         .finally(() => {
             setLoading(false)
         })
-    }, [jobId, status, token, refreshKey])
+    }, [jobId, status, token, refreshKey, onLoaded])
 
     const changeStatus = async (candidate, statusId, statusName) => {
         const applicationId = candidate["Job Application Id"]

@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { useAuthGuard } from "../Reuseble/UserAuthGuard"
 import { useToast, ToastContainer } from '../Reuseble/Toast'
@@ -24,15 +24,22 @@ const PIPELINE_STATUSES = [
     "Joined",
 ]
 
-// Normalize the job-application summary response into a { statusLower: count } map.
-// Handles both an array of { status, count } rows and a plain { status: count } object,
-// tolerating the various casings the backend might use.
+// Status names come back from the summary endpoint in whatever shape the
+// backend happens to use — "MoveToHrProcess", "move_to_hr_process",
+// "Move To HR Process" — and lower-casing alone does not reconcile those with
+// the chip labels, which is how a populated stage ends up showing 0. Compare on
+// letters and digits only; no two pipeline statuses collide once spacing and
+// punctuation are dropped.
+const statusKeyOf = (value) => String(value ?? "").toLowerCase().replace(/[^a-z0-9]/g, "")
+
+// Normalize the job-application summary response into a { statusKey: count } map.
+// Handles both an array of { status, count } rows and a plain { status: count } object.
 const normalizeStatusCounts = (raw) => {
     const map = {}
     const add = (key, val) => {
         if (key == null) return
         const n = Number(val)
-        map[String(key).trim().toLowerCase()] = Number.isFinite(n) ? n : 0
+        map[statusKeyOf(key)] = Number.isFinite(n) ? n : 0
     }
     if (Array.isArray(raw)) {
         raw.forEach((item) => {
@@ -61,6 +68,9 @@ function ViewJob() {
     const [jobData, setJobData] = useState(null)
     const [selectedStatus, setSelectedStatus] = useState(location.state?.status ?? null)
     const [statusCounts, setStatusCounts] = useState({})
+    // Row total the grid actually loaded for the open stage, or null before it
+    // has reported one.
+    const [loadedStatusCount, setLoadedStatusCount] = useState(null)
     const [candidateRefreshKey, setCandidateRefreshKey] = useState(0)
     const [loading, setLoading] = useState(false)
     const [initialLoaded, setInitialLoaded] = useState(false)
@@ -177,6 +187,9 @@ function ViewJob() {
     const optionalSkills = resolveSkills(jobData?.opt_Skills, optionalSkillsList)
 
     const metricTile = "border border-slate-200 p-3 rounded-lg bg-slate-50"
+
+    // Memoised so it does not retrigger the grid's fetch effect on every render.
+    const handleCandidatesLoaded = useCallback((rowCount) => setLoadedStatusCount(rowCount), [])
 
     const handleApplicationStatusChanged = () => {
         setCandidateRefreshKey((current) => current + 1)
@@ -349,12 +362,16 @@ function ViewJob() {
                         <div className="flex flex-wrap gap-2">
                             {PIPELINE_STATUSES.map((status) => {
                                 const isActive = selectedStatus === status
-                                const count = statusCounts[status.toLowerCase()] ?? 0
+                                // The open stage has its rows loaded, so its own
+                                // total wins over the summary endpoint's.
+                                const count = isActive && loadedStatusCount != null
+                                    ? loadedStatusCount
+                                    : statusCounts[statusKeyOf(status)] ?? 0
                                 return (
                                     <button
                                         type="button"
                                         key={status}
-                                        onClick={() => setSelectedStatus(status)}
+                                        onClick={() => { setSelectedStatus(status); setLoadedStatusCount(null) }}
                                         className={`flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-bold border transition-colors duration-150 cursor-pointer select-none
                                             ${isActive
                                                 ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm'
@@ -385,6 +402,7 @@ function ViewJob() {
                     toast={toast}
                     refreshKey={candidateRefreshKey}
                     onStatusChanged={handleApplicationStatusChanged}
+                    onLoaded={handleCandidatesLoaded}
                 />
             </div>
         </>
