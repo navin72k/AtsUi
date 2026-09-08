@@ -42,6 +42,12 @@ export function isAssignedInterviewer(item = {}, signedInUserId) {
   return String(assigned) === String(signedInUserId)
 }
 
+// This API returns the same field as a boolean from one endpoint and a string
+// from another, so accept both rather than silently hiding the response action.
+function toBoolean(value) {
+  return value === true || String(value).toLowerCase() === 'true'
+}
+
 export function normalizeInterview(item = {}) {
   return {
     id: item['Interview Id'] ?? item.id ?? null,
@@ -59,6 +65,10 @@ export function normalizeInterview(item = {}) {
     status: Number(item['Scheduled Status'] ?? item.scheduledStatus ?? 0),
     interviewStatus: item['Interview Status'] ?? item.interviewStatus ?? null,
     interviewerComments: item['Interviewer Comments'] ?? item.interviewerComments ?? null,
+    // The server decides whether this round can be answered and by whom. It is
+    // sent by GetById and may be absent elsewhere, where a missing flag means
+    // no response action rather than an unrestricted one.
+    enableResponse: toBoolean(item['Enable Response'] ?? item.enableResponse),
   }
 }
 

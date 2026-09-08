@@ -114,16 +114,26 @@ describe('Interview panel', () => {
     expect(screen.queryByRole('button', { name: /confirm reschedule/i })).toBeNull()
   })
 
-  it('offers the reschedule form, not the response action, to a non-interviewer', async () => {
+  it('withholds the response action when the server does not send Enable Response', async () => {
     await openInterview(interviewRecord())
 
     expect(await screen.findByRole('button', { name: /confirm reschedule/i })).toBeTruthy()
     expect(screen.queryByRole('button', { name: /submit response/i })).toBeNull()
   })
 
-  it('gives the assigned interviewer the response action as well as the reschedule form', async () => {
+  it('withholds the response action when Enable Response is false, even for the assigned interviewer', async () => {
     session.userId = '1012' // matches the interview's Interviewer Id
-    await openInterview(interviewRecord())
+    await openInterview(interviewRecord({ 'Enable Response': false }))
+
+    expect(await screen.findByRole('button', { name: /confirm reschedule/i })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /submit response/i })).toBeNull()
+  })
+
+  it('offers the response action alongside the reschedule form when Enable Response is set', async () => {
+    // The signed-in id is deliberately not the interviewer's: the server's flag
+    // is what grants the action now, not a claim compared in the browser.
+    session.userId = '999'
+    await openInterview(interviewRecord({ 'Enable Response': true }))
 
     const action = await screen.findByRole('button', { name: /submit response/i })
     expect(screen.getByRole('button', { name: /confirm reschedule/i })).toBeTruthy()
@@ -133,11 +143,17 @@ describe('Interview panel', () => {
     panel.querySelectorAll('input, select').forEach((field) => expect(field.disabled).toBe(false))
   })
 
-  // Opens the response dialog as the assigned interviewer and types a comment.
+  it('accepts Enable Response as a string, as some endpoints send it', async () => {
+    await openInterview(interviewRecord({ 'Enable Response': 'true' }))
+
+    expect(await screen.findByRole('button', { name: /submit response/i })).toBeTruthy()
+  })
+
+  // Opens the response dialog on a record the server has enabled, and types a
+  // comment.
   async function openResponseDialog(comment) {
-    session.userId = '1012'
     axios.post = vi.fn().mockResolvedValue({ data: {} })
-    await openInterview(interviewRecord())
+    await openInterview(interviewRecord({ 'Enable Response': true }))
 
     fireEvent.click(await screen.findByRole('button', { name: /submit response/i }))
     const dialog = await screen.findByRole('dialog', { name: /interview response/i })
@@ -177,7 +193,9 @@ describe('Interview panel', () => {
     ['2', /rejected/i],
     ['3', /did not attend/i],
   ])('shows interviewStatus %s read-only with its own label', async (status, label) => {
-    await openInterview(interviewRecord({ 'Interview Status': status, 'Interviewer Comments': 'Not a fit' }))
+    // Enable Response is deliberately still set: a concluded interview must
+    // hide the action regardless, or a verdict could be recorded twice.
+    await openInterview(interviewRecord({ 'Interview Status': status, 'Interviewer Comments': 'Not a fit', 'Enable Response': true }))
 
     // The calendar legend names the same outcomes, so read the panel itself.
     await waitFor(() => expect(screen.getByRole('complementary', { name: /interview details/i })).toBeTruthy())

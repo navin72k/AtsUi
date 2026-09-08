@@ -5,13 +5,11 @@ import { FiCalendar, FiCheckCircle, FiChevronLeft, FiChevronRight, FiClock, FiSe
 import ServerConfig from '../../config'
 import { ToastContainer, useToast } from '../Reuseble/Toast'
 import { useAuthGuard } from '../Reuseble/UserAuthGuard'
-import { getAuthSession } from '../Reuseble/authSession'
 import {
   buildCalendarDays,
   groupInterviewsByDay,
   INTERVIEW_OUTCOME,
   INTERVIEW_STATUS,
-  isAssignedInterviewer,
   isInterviewCompleted,
   interviewOutcome,
   normalizeInterview,
@@ -91,7 +89,6 @@ function Interview() {
   const [submittingResponse, setSubmittingResponse] = useState(null)
 
   const authConfig = useMemo(() => ({ headers: { Authorization: `Bearer ${token}` } }), [token])
-  const signedInUserId = useMemo(() => getAuthSession()?.userId ?? '', [])
 
   const loadData = useCallback(async () => {
     if (!token) return
@@ -285,10 +282,11 @@ function Interview() {
   // be arranged, so the panel shows it read-only instead of the reschedule form.
   const outcome = interviewOutcome(selected)
   const completed = isInterviewCompleted(selected)
-  // The assigned interviewer can still move the slot, and additionally records
-  // the outcome, so their panel adds the response action below the reschedule
-  // button rather than replacing it.
-  const isInterviewer = isAssignedInterviewer(selected, signedInUserId)
+  // Whether this round can be answered, and by whom, is the server's call: it
+  // sends "Enable Response" on the record. Deciding here instead would mean
+  // matching a JWT claim against the interviewer id, which disagrees with the
+  // backend the moment either side changes. An absent flag means no.
+  const canRespond = selected?.enableResponse === true
   const fieldsLocked = completed
 
   return (
@@ -409,10 +407,10 @@ function Interview() {
                     <>
                       <div className={`rounded-lg border p-3 text-xs ${selected.status === INTERVIEW_STATUS.PENDING ? 'border-blue-100 bg-blue-50 text-blue-700' : 'border-violet-100 bg-violet-50 text-violet-700'}`}>{selected.status === INTERVIEW_STATUS.PENDING ? 'This interview has not been scheduled yet.' : 'Saving will mark this interview as rescheduled.'}</div>
                       <button type="submit" disabled={saving} className="w-full rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60">{saving ? 'Saving...' : selected.status === INTERVIEW_STATUS.PENDING ? 'Confirm Schedule' : 'Confirm Reschedule'}</button>
-                      {/* The assigned interviewer both keeps the slot up to date
-                          and records how the round went, so the verdict sits
-                          below the reschedule action rather than replacing it. */}
-                      {isInterviewer && (
+                      {/* The interviewer both keeps the slot up to date and
+                          records how the round went, so the verdict sits below
+                          the reschedule action rather than replacing it. */}
+                      {canRespond && (
                         <>
                           <div className="rounded-lg border border-indigo-100 bg-indigo-50 p-3 text-xs text-indigo-700">You are the interviewer for this round. Record the outcome when it is done.</div>
                           <button type="button" onClick={() => setResponseOpen(true)} className="w-full rounded-lg border-2 border-indigo-600 px-4 py-2.5 text-sm font-bold text-indigo-700 hover:bg-indigo-50">Submit Response</button>

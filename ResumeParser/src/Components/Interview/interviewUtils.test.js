@@ -38,6 +38,20 @@ describe('interview utilities', () => {
     })).toMatchObject({ interviewStatus: '1', interviewerComments: 'He perfomed well' })
   })
 
+  it('reads the server response flag, as a boolean or a string', () => {
+    expect(normalizeInterview({ 'Enable Response': true }).enableResponse).toBe(true)
+    expect(normalizeInterview({ 'Enable Response': 'true' }).enableResponse).toBe(true)
+    expect(normalizeInterview({ enableResponse: true }).enableResponse).toBe(true)
+  })
+
+  it('treats a missing or false response flag as no response action', () => {
+    // GetAll may omit the flag entirely; absent must never grant the action.
+    expect(normalizeInterview({ 'Interview Id': 7 }).enableResponse).toBe(false)
+    expect(normalizeInterview({ 'Enable Response': false }).enableResponse).toBe(false)
+    expect(normalizeInterview({ 'Enable Response': 'false' }).enableResponse).toBe(false)
+    expect(normalizeInterview({ 'Enable Response': null }).enableResponse).toBe(false)
+  })
+
   it('defaults the feedback fields when the API omits them', () => {
     expect(normalizeInterview({ 'Interview Id': 5 })).toMatchObject({
       interviewStatus: null,
