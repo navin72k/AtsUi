@@ -2,24 +2,51 @@ import { useEffect, useState } from 'react'
 import axios from 'axios'
 import serviceconf from '../../config'
 
+// Forward actions offered on a row, per stage it is currently in. The label is
+// the destination stage and the id is what ChangeApplicationStatus expects for
+// it. An empty list means the stage offers no forward move.
+//
+// A stage missing from this map deliberately offers nothing: the previous
+// default sent any unmapped stage back to Inprogress (id 1), which silently
+// undid an application's whole progress.
+const STAGE_ACTIONS = {
+    "Stagged": [{ id: 1, label: "Inprogress" }],
+    "Inprogress": [{ id: 2, label: "Shortlist" }],
+    "Shortlist": [{ id: 4, label: "Interview" }],
+    "Interview Process": [],
+    "Move To Hr Process": [{ id: 6, label: "Offer Letter Release" }],
+    "Offer Letter Release": [{ id: 7, label: "Waiting For Approval" }],
+    "Waiting For Approval": [{ id: 8, label: "Approved" }],
+    "Approved": [{ id: 9, label: "Offer Letter Sent" }],
+    // The candidate's own answer to the offer, so both ways out are offered.
+    "Offer Letter Sent": [
+        { id: 10, label: "Accept Offer Letter", tone: "positive" },
+        { id: 11, label: "Reject Offer Letter", tone: "negative" },
+    ],
+    "Offer Letter Accepted": [{ id: 12, label: "Join", tone: "positive" }],
+    // A declined offer can still be taken up later.
+    "Offer Letter Rejected": [{ id: 10, label: "Accept Offer Letter", tone: "positive" }],
+    "Reject": [],
+    "Joined": [],
+}
+
+// End states, where re-rejecting an application would be a pointless write.
+const NO_REJECT_STAGES = new Set(["Joined"])
+
+const ACTION_TONES = {
+    advance: "bg-amber-500 text-white hover:bg-amber-600",
+    positive: "bg-emerald-600 text-white hover:bg-emerald-700",
+    // Outlined, so it never reads as the solid red Reject sitting beside it.
+    negative: "bg-white text-red-700 border border-red-300 hover:bg-red-50",
+}
+
 function CandidateGrid({ jobId, status, token, toast, refreshKey, onStatusChanged, onLoaded }) {
     const [candidates, setCandidates] = useState([])
     const [loading, setLoading] = useState(false)
     const [updatingId, setUpdatingId] = useState(null)
 
-    // Where each stage advances to. The label is the destination stage, and the
-    // id is what ChangeApplicationStatus expects for it. A stage that is absent
-    // falls back to Inprogress; one mapped to null offers no advance at all.
-    const primaryActions = {
-        Stagged: { id: 1, label: "Inprogress" },
-        Inprogress: { id: 2, label: "Shortlist" },
-        Shortlist: { id: 4, label: "Interview" },
-        "Interview Process": null,
-        "Move To Hr Process": { id: 6, label: "Offer Letter Release" }
-    }
-    const primaryAction = Object.hasOwn(primaryActions, status)
-        ? primaryActions[status]
-        : { id: 1, label: "Inprogress" }
+    const forwardActions = STAGE_ACTIONS[status] ?? []
+    const showReject = !NO_REJECT_STAGES.has(status)
 
     useEffect(() => {
         if (!jobId || !status) return
@@ -113,24 +140,30 @@ function CandidateGrid({ jobId, status, token, toast, refreshKey, onStatusChange
                                     </td>
                                     <td className="px-4 py-3">
                                         <div className="flex justify-center gap-2">
-                                            {primaryAction && (
+                                            {forwardActions.map((action) => (
+                                                <button
+                                                    key={action.id}
+                                                    type="button"
+                                                    disabled={updatingId === candidate["Job Application Id"]}
+                                                    onClick={() => changeStatus(candidate, action.id, action.label)}
+                                                    className={`px-3 py-1.5 rounded-md font-semibold disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer transition-colors ${ACTION_TONES[action.tone ?? "advance"]}`}
+                                                >
+                                                    {action.label}
+                                                </button>
+                                            ))}
+                                            {showReject && (
                                                 <button
                                                     type="button"
                                                     disabled={updatingId === candidate["Job Application Id"]}
-                                                    onClick={() => changeStatus(candidate, primaryAction.id, primaryAction.label)}
-                                                    className="px-3 py-1.5 rounded-md bg-amber-500 text-white font-semibold hover:bg-amber-600 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer transition-colors"
+                                                    onClick={() => changeStatus(candidate, 3, "Reject")}
+                                                    className="px-3 py-1.5 rounded-md bg-red-600 text-white font-semibold hover:bg-red-700 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer transition-colors"
                                                 >
-                                                    {primaryAction.label}
+                                                    Reject
                                                 </button>
                                             )}
-                                            <button
-                                                type="button"
-                                                disabled={updatingId === candidate["Job Application Id"]}
-                                                onClick={() => changeStatus(candidate, 3, "Reject")}
-                                                className="px-3 py-1.5 rounded-md bg-red-600 text-white font-semibold hover:bg-red-700 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer transition-colors"
-                                            >
-                                                Reject
-                                            </button>
+                                            {forwardActions.length === 0 && !showReject && (
+                                                <span className="text-gray-400">&mdash;</span>
+                                            )}
                                         </div>
                                     </td>
                                 </tr>

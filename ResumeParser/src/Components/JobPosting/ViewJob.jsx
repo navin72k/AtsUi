@@ -84,6 +84,25 @@ function ViewJob() {
     const [softSkillsList, setSoftSkillsList] = useState([])
     const [optionalSkillsList, setOptionalSkillsList] = useState([])
 
+    // Kept out of the mount burst deliberately — see the call site. A failure
+    // leaves the counts already on screen alone instead of blanking them, and
+    // gets one retry, because the lock this contends with clears quickly.
+    const loadStatusCounts = useCallback(async () => {
+        if (!token || id == null) return
+        for (let attempt = 0; attempt < 2; attempt += 1) {
+            try {
+                const res = await axios.get(serviceconf.api.baseURL + serviceconf.api.endpoints.GetJobApplicationSummary, {
+                    headers: { Authorization: `Bearer ${token}` },
+                    params: { jobid: id },
+                })
+                setStatusCounts(normalizeStatusCounts(res.data))
+                return
+            } catch {
+                if (attempt === 0) await new Promise((resolve) => setTimeout(resolve, 400))
+            }
+        }
+    }, [token, id])
+
     useEffect(() => {
         if (!token) {
             toast.error("Session Expired Please Login Again")
@@ -106,16 +125,6 @@ function ViewJob() {
             } else {
                 toast.error("Failed to load job postings.")
             }
-        })
-
-        // Per-status application counts for the pipeline chips (supplementary — fail silently)
-        axios.get(serviceconf.api.baseURL + serviceconf.api.endpoints.GetJobApplicationSummary, {
-            headers: { 'Authorization': `Bearer ${token}` },
-            params: { jobid: id }
-        }).then((res) => {
-            setStatusCounts(normalizeStatusCounts(res.data))
-        }).catch(() => {
-            setStatusCounts({})
         })
 
         const headers = { headers: { Authorization: `Bearer ${token}` } }
@@ -155,8 +164,13 @@ function ViewJob() {
             // grid waits for this before firing its own request, so it never
             // stacks onto the mount burst (which trips the API's log-file lock).
             setInitialLoaded(true)
+            // The counts are fetched here, after the burst, for the same reason.
+            // Firing them alongside it is why every chip could arrive as 0: the
+            // request lost the race for the lock, failed, and the old catch
+            // blanked the whole map without surfacing anything.
+            loadStatusCounts()
         })
-    }, [token, id, navigate])
+    }, [token, id, navigate, loadStatusCounts])
 
     const formatCTC = (amount) => {
         if (!amount) return 'N/A';
@@ -193,16 +207,7 @@ function ViewJob() {
 
     const handleApplicationStatusChanged = () => {
         setCandidateRefreshKey((current) => current + 1)
-
-        axios.get(serviceconf.api.baseURL + serviceconf.api.endpoints.GetJobApplicationSummary, {
-            headers: { 'Authorization': `Bearer ${token}` },
-            params: { jobid: id }
-        }).then((res) => {
-            setStatusCounts(normalizeStatusCounts(res.data))
-        }).catch(() => {
-            // The application update succeeded; retain the current counts if the
-            // supplementary summary refresh is temporarily unavailable.
-        })
+        loadStatusCounts()
     }
 
     return (
