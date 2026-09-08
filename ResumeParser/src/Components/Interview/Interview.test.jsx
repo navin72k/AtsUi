@@ -82,7 +82,7 @@ describe('Interview panel', () => {
       'Interviewer Comments': 'He perfomed well',
     }))
 
-    await waitFor(() => expect(screen.getByText(/interview completed/i)).toBeTruthy())
+    await waitFor(() => expect(screen.getByText(/moved to next round/i)).toBeTruthy())
     expect(screen.getByText('He perfomed well')).toBeTruthy()
     expect(screen.getByText('Kiran Singh')).toBeTruthy()
 
@@ -109,7 +109,7 @@ describe('Interview panel', () => {
     fireEvent.click(await calendarEvent(/CID002/))
 
     await waitFor(() => expect(axios.get).toHaveBeenCalledTimes(3))
-    expect(screen.getByText(/interview completed/i)).toBeTruthy()
+    expect(screen.getByText(/moved to next round/i)).toBeTruthy()
     expect(screen.getByText('Comment from the backend')).toBeTruthy()
     expect(screen.queryByRole('button', { name: /confirm reschedule/i })).toBeNull()
   })
@@ -118,51 +118,74 @@ describe('Interview panel', () => {
     await openInterview(interviewRecord())
 
     expect(await screen.findByRole('button', { name: /confirm reschedule/i })).toBeTruthy()
-    expect(screen.queryByRole('button', { name: /move to next round/i })).toBeNull()
+    expect(screen.queryByRole('button', { name: /submit response/i })).toBeNull()
   })
 
-  it('offers the response action to the assigned interviewer, and locks the schedule fields', async () => {
+  it('gives the assigned interviewer the response action as well as the reschedule form', async () => {
     session.userId = '1012' // matches the interview's Interviewer Id
     await openInterview(interviewRecord())
 
-    const action = await screen.findByRole('button', { name: /move to next round/i })
-    expect(action).toBeTruthy()
-    expect(screen.queryByRole('button', { name: /confirm reschedule/i })).toBeNull()
+    const action = await screen.findByRole('button', { name: /submit response/i })
+    expect(screen.getByRole('button', { name: /confirm reschedule/i })).toBeTruthy()
 
+    // The interviewer keeps the slot up to date, so the fields stay editable.
     const panel = action.closest('form')
-    panel.querySelectorAll('input, select').forEach((field) => expect(field.disabled).toBe(true))
+    panel.querySelectorAll('input, select').forEach((field) => expect(field.disabled).toBe(false))
   })
 
-  it('submits the interviewer comment to the response endpoint', async () => {
+  // Opens the response dialog as the assigned interviewer and types a comment.
+  async function openResponseDialog(comment) {
     session.userId = '1012'
     axios.post = vi.fn().mockResolvedValue({ data: {} })
     await openInterview(interviewRecord())
 
-    fireEvent.click(await screen.findByRole('button', { name: /move to next round/i }))
-    const dialog = await screen.findByRole('dialog', { name: /move to next round/i })
-    fireEvent.change(dialog.querySelector('textarea'), { target: { value: 'Strong on fundamentals' } })
-    fireEvent.click(screen.getByRole('button', { name: /^submit$/i }))
+    fireEvent.click(await screen.findByRole('button', { name: /submit response/i }))
+    const dialog = await screen.findByRole('dialog', { name: /interview response/i })
+    if (comment) fireEvent.change(dialog.querySelector('textarea'), { target: { value: comment } })
+    return dialog
+  }
+
+  // Each verdict writes its own value to the interviewStatus column.
+  it.each([
+    ['move to next round', '1'],
+    ['reject', '2'],
+    ['did not attend', '3'],
+  ])('submits the %s verdict as interviewStatus %s', async (label, status) => {
+    const dialog = await openResponseDialog('Strong on fundamentals')
+    fireEvent.click(within(dialog).getByRole('button', { name: new RegExp(`^${label}$`, 'i') }))
 
     await waitFor(() => expect(axios.post).toHaveBeenCalledTimes(1))
     expect(axios.post.mock.calls[0][1]).toEqual({
       candidateId: 'CID002',
       jobCode: 'JOB003',
       interviewerComments: 'Strong on fundamentals',
-      interviewStatus: '1',
+      interviewStatus: status,
     })
   })
 
-  it('refuses to submit an empty interviewer comment', async () => {
-    session.userId = '1012'
-    axios.post = vi.fn().mockResolvedValue({ data: {} })
-    await openInterview(interviewRecord())
-
-    fireEvent.click(await screen.findByRole('button', { name: /move to next round/i }))
-    await screen.findByRole('dialog', { name: /move to next round/i })
-    fireEvent.click(screen.getByRole('button', { name: /^submit$/i }))
+  it('refuses to submit an empty interviewer comment, whichever verdict is chosen', async () => {
+    const dialog = await openResponseDialog()
+    fireEvent.click(within(dialog).getByRole('button', { name: /^reject$/i }))
 
     await waitFor(() => expect(screen.getByText(/add a comment before submitting/i)).toBeTruthy())
     expect(axios.post).not.toHaveBeenCalled()
+  })
+
+  // A rejection or a no-show closes the interview just as a pass does, so the
+  // panel must stop offering to reschedule it.
+  it.each([
+    ['2', /rejected/i],
+    ['3', /did not attend/i],
+  ])('shows interviewStatus %s read-only with its own label', async (status, label) => {
+    await openInterview(interviewRecord({ 'Interview Status': status, 'Interviewer Comments': 'Not a fit' }))
+
+    // The calendar legend names the same outcomes, so read the panel itself.
+    await waitFor(() => expect(screen.getByRole('complementary', { name: /interview details/i })).toBeTruthy())
+    const panel = within(screen.getByRole('complementary', { name: /interview details/i }))
+    await waitFor(() => expect(panel.getByText(label)).toBeTruthy())
+    expect(panel.getByText('Not a fit')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /confirm reschedule/i })).toBeNull()
+    expect(screen.queryByRole('button', { name: /submit response/i })).toBeNull()
   })
 
   it('does not invent a comment when the backend sends none', async () => {
@@ -177,14 +200,14 @@ describe('Interview panel', () => {
     fireEvent.click(await calendarEvent(/CID002/))
 
     await waitFor(() => expect(axios.get).toHaveBeenCalledTimes(3))
-    expect(screen.getByText(/interview completed/i)).toBeTruthy()
+    expect(screen.getByText(/moved to next round/i)).toBeTruthy()
     expect(screen.queryByText('Stale list comment')).toBeNull()
   })
 
   it('explains that comments are absent when the interviewer left none', async () => {
     await openInterview(interviewRecord({ 'Interview Status': '1', 'Interviewer Comments': null }))
 
-    await waitFor(() => expect(screen.getByText(/interview completed/i)).toBeTruthy())
+    await waitFor(() => expect(screen.getByText(/moved to next round/i)).toBeTruthy())
     expect(screen.getByText(/no comments were recorded/i)).toBeTruthy()
   })
 })

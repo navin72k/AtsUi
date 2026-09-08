@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest'
 import {
   buildCalendarDays,
   groupInterviewsByDay,
+  INTERVIEW_OUTCOME,
+  interviewOutcome,
   isAssignedInterviewer,
   isInterviewCompleted,
   normalizeInterview,
@@ -43,18 +45,33 @@ describe('interview utilities', () => {
     })
   })
 
-  it('treats an interview status of 1 as completed, in either type', () => {
+  it('treats every recorded verdict as completed, in either type', () => {
+    // 1 moved to next round, 2 rejected, 3 did not attend.
     expect(isInterviewCompleted({ interviewStatus: '1' })).toBe(true)
     expect(isInterviewCompleted({ interviewStatus: 1 })).toBe(true)
+    expect(isInterviewCompleted({ interviewStatus: '2' })).toBe(true)
+    expect(isInterviewCompleted({ interviewStatus: 2 })).toBe(true)
+    expect(isInterviewCompleted({ interviewStatus: '3' })).toBe(true)
+    expect(isInterviewCompleted({ interviewStatus: 3 })).toBe(true)
   })
 
-  it('does not treat a missing or other interview status as completed', () => {
+  it('does not treat a missing or unrecognised interview status as completed', () => {
     expect(isInterviewCompleted({ interviewStatus: null })).toBe(false)
     expect(isInterviewCompleted({ interviewStatus: undefined })).toBe(false)
     expect(isInterviewCompleted({ interviewStatus: '0' })).toBe(false)
     expect(isInterviewCompleted({ interviewStatus: '' })).toBe(false)
+    expect(isInterviewCompleted({ interviewStatus: '9' })).toBe(false)
     expect(isInterviewCompleted({})).toBe(false)
     expect(isInterviewCompleted()).toBe(false)
+  })
+
+  it('reports the recorded verdict as a normalized string', () => {
+    expect(interviewOutcome({ interviewStatus: 2 })).toBe(INTERVIEW_OUTCOME.REJECTED)
+    expect(interviewOutcome({ interviewStatus: '3' })).toBe(INTERVIEW_OUTCOME.NOT_ATTENDED)
+    // An unknown status must not lock an interview the recruiter still needs.
+    expect(interviewOutcome({ interviewStatus: '9' })).toBeNull()
+    expect(interviewOutcome({ interviewStatus: null })).toBeNull()
+    expect(interviewOutcome()).toBeNull()
   })
 
   it('matches the signed-in user against the assigned interviewer', () => {

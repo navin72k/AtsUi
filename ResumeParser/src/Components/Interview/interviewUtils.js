@@ -5,13 +5,31 @@ export const INTERVIEW_STATUS = {
 }
 
 // The API reports the outcome of an interview separately from its scheduling
-// state: "Interview Status" is "1" once the interview has been conducted, and
-// null while it is still upcoming. It arrives as a string, so compare loosely.
-export const INTERVIEW_COMPLETED = '1'
+// state. "Interview Status" is null while the interview is still upcoming, then
+// carries the interviewer's verdict once it has been conducted. It arrives as a
+// string from one endpoint and a number from another, so compare loosely.
+export const INTERVIEW_OUTCOME = {
+  MOVED_NEXT: '1',
+  REJECTED: '2',
+  NOT_ATTENDED: '3',
+}
 
-export function isInterviewCompleted(item = {}) {
+const OUTCOMES = Object.values(INTERVIEW_OUTCOME)
+
+// The recorded verdict, or null while the interview is still to be conducted.
+// An unrecognised value counts as no verdict rather than an unknown outcome, so
+// a stray status never locks an interview the recruiter still needs to arrange.
+export function interviewOutcome(item = {}) {
   const status = item?.interviewStatus
-  return status != null && String(status) === INTERVIEW_COMPLETED
+  if (status == null) return null
+  const value = String(status)
+  return OUTCOMES.includes(value) ? value : null
+}
+
+// Any recorded verdict closes the interview: it becomes a record of what
+// happened rather than a slot still to be arranged.
+export function isInterviewCompleted(item = {}) {
+  return interviewOutcome(item) != null
 }
 
 // Only the interviewer assigned to an interview records its outcome. The API

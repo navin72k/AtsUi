@@ -9,10 +9,11 @@ import { getAuthSession } from '../Reuseble/authSession'
 import {
   buildCalendarDays,
   groupInterviewsByDay,
-  INTERVIEW_COMPLETED,
+  INTERVIEW_OUTCOME,
   INTERVIEW_STATUS,
   isAssignedInterviewer,
   isInterviewCompleted,
+  interviewOutcome,
   normalizeInterview,
   toDateInput,
   toTimeInput,
@@ -26,10 +27,48 @@ const EMPTY_FORM = {
   interviewerId: '',
 }
 
+// How each recorded verdict reads back to the user, in the calendar and in the
+// detail panel. A concluded interview is shown by its outcome, not merely as
+// "completed", so a rejection is never mistaken for a pass.
+const OUTCOME_PRESENTATION = {
+  [INTERVIEW_OUTCOME.MOVED_NEXT]: {
+    label: 'Moved to next round',
+    event: 'border-emerald-500 bg-emerald-50 text-emerald-800',
+    banner: 'border-emerald-100 bg-emerald-50 text-emerald-700',
+  },
+  [INTERVIEW_OUTCOME.REJECTED]: {
+    label: 'Rejected',
+    event: 'border-rose-500 bg-rose-50 text-rose-800',
+    banner: 'border-rose-100 bg-rose-50 text-rose-700',
+  },
+  [INTERVIEW_OUTCOME.NOT_ATTENDED]: {
+    label: 'Did not attend',
+    event: 'border-amber-500 bg-amber-50 text-amber-800',
+    banner: 'border-amber-100 bg-amber-50 text-amber-700',
+  },
+}
+
+// The verdicts the assigned interviewer can record, in the order they appear in
+// the response dialog.
+const RESPONSE_ACTIONS = [
+  { outcome: INTERVIEW_OUTCOME.MOVED_NEXT, label: 'Move to Next Round', tone: 'bg-indigo-600 hover:bg-indigo-700' },
+  { outcome: INTERVIEW_OUTCOME.REJECTED, label: 'Reject', tone: 'bg-rose-600 hover:bg-rose-700' },
+  { outcome: INTERVIEW_OUTCOME.NOT_ATTENDED, label: 'Did Not Attend', tone: 'bg-amber-600 hover:bg-amber-700' },
+]
+
+const CALENDAR_LEGEND = [
+  { dot: 'bg-blue-500', label: 'Scheduled' },
+  { dot: 'bg-violet-500', label: 'Rescheduled' },
+  { dot: 'bg-emerald-500', label: 'Moved next' },
+  { dot: 'bg-rose-500', label: 'Rejected' },
+  { dot: 'bg-amber-500', label: 'Not attended' },
+]
+
 // The month grid and the small-screen agenda show the same interviews, so they
 // share one colour scale rather than each spelling the status classes out.
 function eventTone(item) {
-  if (isInterviewCompleted(item)) return 'border-emerald-500 bg-emerald-50 text-emerald-800'
+  const outcome = interviewOutcome(item)
+  if (outcome) return OUTCOME_PRESENTATION[outcome].event
   if (item.status === INTERVIEW_STATUS.RESCHEDULED) return 'border-violet-500 bg-violet-50 text-violet-800'
   return 'border-blue-500 bg-blue-50 text-blue-800'
 }
@@ -48,7 +87,8 @@ function Interview() {
   const [visibleMonth, setVisibleMonth] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1))
   const [responseOpen, setResponseOpen] = useState(false)
   const [responseComment, setResponseComment] = useState('')
-  const [submittingResponse, setSubmittingResponse] = useState(false)
+  // Which verdict is in flight, so only the pressed button reads "Submitting".
+  const [submittingResponse, setSubmittingResponse] = useState(null)
 
   const authConfig = useMemo(() => ({ headers: { Authorization: `Bearer ${token}` } }), [token])
   const signedInUserId = useMemo(() => getAuthSession()?.userId ?? '', [])
@@ -198,17 +238,23 @@ function Interview() {
     }
   }
 
-  // The interviewer's own verdict on the round. The API keys the response off
-  // the candidate and job rather than the interview id.
-  const submitInterviewerResponse = async (event) => {
-    event.preventDefault()
+  const closeResponse = () => {
+    setResponseOpen(false)
+    setResponseComment('')
+  }
+
+  // The interviewer's own verdict on the round, one of INTERVIEW_OUTCOME. The
+  // API keys the response off the candidate and job rather than the interview
+  // id. Every verdict needs a comment, including a rejection or a no-show, so
+  // the record explains itself later.
+  const submitInterviewerResponse = async (outcome) => {
     if (!selected) return
     if (!responseComment.trim()) {
       toast.warning('Add a comment before submitting your response.')
       return
     }
 
-    setSubmittingResponse(true)
+    setSubmittingResponse(outcome)
     try {
       await axios.post(
         ServerConfig.api.baseURL + ServerConfig.api.endpoints.SubmitInterviewerResponse,
@@ -216,33 +262,34 @@ function Interview() {
           candidateId: selected.candidateId || null,
           jobCode: selected.jobCode || null,
           interviewerComments: responseComment.trim(),
-          interviewStatus: INTERVIEW_COMPLETED,
+          interviewStatus: outcome,
         },
         authConfig,
       )
-      toast.success('Response submitted. The candidate moves to the next round.')
-      setResponseOpen(false)
-      setResponseComment('')
+      toast.success(`Response recorded: ${OUTCOME_PRESENTATION[outcome].label.toLowerCase()}.`)
+      closeResponse()
       closeForm()
       await loadData()
     } catch (error) {
       const data = error.response?.data
       toast.error(data?.message || (typeof data === 'string' ? data : 'Unable to submit your response.'))
     } finally {
-      setSubmittingResponse(false)
+      setSubmittingResponse(null)
     }
   }
 
   const monthLabel = visibleMonth.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })
   const todayKey = toDateInput(new Date().toISOString())
 
-  // A completed interview is a record of what happened, not something still to
+  // A concluded interview is a record of what happened, not something still to
   // be arranged, so the panel shows it read-only instead of the reschedule form.
+  const outcome = interviewOutcome(selected)
   const completed = isInterviewCompleted(selected)
-  // The assigned interviewer records the outcome rather than rearranging the
-  // slot, so their panel is read-only apart from the response actions.
+  // The assigned interviewer can still move the slot, and additionally records
+  // the outcome, so their panel adds the response action below the reschedule
+  // button rather than replacing it.
   const isInterviewer = isAssignedInterviewer(selected, signedInUserId)
-  const fieldsLocked = completed || isInterviewer
+  const fieldsLocked = completed
 
   return (
     <div className="min-h-full bg-slate-50 p-3 sm:p-5">
@@ -250,18 +297,24 @@ function Interview() {
 
       {responseOpen && selected && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">
-          <form onSubmit={submitInterviewerResponse} role="dialog" aria-modal="true" aria-label="Move to next round" className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-2xl border border-slate-200 bg-white p-5 shadow-xl">
-            <h3 className="text-base font-extrabold text-slate-900">Move to next round</h3>
+          <div role="dialog" aria-modal="true" aria-label="Interview response" className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-2xl border border-slate-200 bg-white p-5 shadow-xl">
+            <h3 className="text-base font-extrabold text-slate-900">Record interview response</h3>
             <p className="mt-1 text-xs font-semibold text-slate-500">{selected.candidateId} <span className="px-1">•</span> {selected.jobCode} <span className="px-1">•</span> Round {selected.interviewRound}</p>
             <label className="mt-4 block">
               <span className="mb-1.5 block text-xs font-bold text-slate-700">Interviewer comments</span>
               <textarea value={responseComment} onChange={(event) => setResponseComment(event.target.value)} rows={5} placeholder="How did the candidate perform?" className="w-full rounded-lg border border-slate-200 px-3 py-2 text-xs outline-none focus:border-indigo-500" />
             </label>
-            <div className="mt-4 flex gap-2">
-              <button type="button" onClick={() => setResponseOpen(false)} className="flex-1 rounded-lg border border-slate-200 px-4 py-2.5 text-sm font-bold text-slate-600 hover:bg-slate-100">Cancel</button>
-              <button type="submit" disabled={submittingResponse} className="flex-1 rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60">{submittingResponse ? 'Submitting...' : 'Submit'}</button>
+            {/* The verdict is chosen by pressing one of these, so each is its own
+                action rather than a form submit with a hidden selection. */}
+            <div className="mt-4 grid gap-2">
+              {RESPONSE_ACTIONS.map(({ outcome: action, label, tone }) => (
+                <button key={action} type="button" disabled={submittingResponse != null} onClick={() => submitInterviewerResponse(action)} className={`w-full rounded-lg px-4 py-2.5 text-sm font-bold text-white shadow-sm disabled:cursor-not-allowed disabled:opacity-60 ${tone}`}>
+                  {submittingResponse === action ? 'Submitting...' : label}
+                </button>
+              ))}
             </div>
-          </form>
+            <button type="button" onClick={closeResponse} disabled={submittingResponse != null} className="mt-2 w-full rounded-lg border border-slate-200 px-4 py-2.5 text-sm font-bold text-slate-600 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-60">Cancel</button>
+          </div>
         </div>
       )}
 
@@ -300,7 +353,7 @@ function Interview() {
             </aside>
 
             <section className="min-w-0">
-              <div className="border-b border-slate-200 px-4 py-4 @min-[560px]:px-5"><h2 className="text-lg font-extrabold text-slate-900">{monthLabel}</h2><div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[11px] font-semibold text-slate-500"><span><i className="mr-1 inline-block h-2 w-2 rounded-full bg-blue-500" />Scheduled</span><span><i className="mr-1 inline-block h-2 w-2 rounded-full bg-violet-500" />Rescheduled</span><span><i className="mr-1 inline-block h-2 w-2 rounded-full bg-emerald-500" />Completed</span></div></div>
+              <div className="border-b border-slate-200 px-4 py-4 @min-[560px]:px-5"><h2 className="text-lg font-extrabold text-slate-900">{monthLabel}</h2><div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[11px] font-semibold text-slate-500">{CALENDAR_LEGEND.map(({ dot, label }) => <span key={label}><i className={`mr-1 inline-block h-2 w-2 rounded-full ${dot}`} />{label}</span>)}</div></div>
 
               {/* Phones get a day-grouped agenda. A seven-column month needs far
                   more width than a phone has, and squeezing it into a sideways
@@ -348,20 +401,23 @@ function Interview() {
 
                   {completed ? (
                     <>
-                      <div className="flex items-center gap-2 rounded-lg border border-emerald-100 bg-emerald-50 p-3 text-xs font-bold text-emerald-700"><FiCheckCircle size={16} />Interview completed</div>
+                      <div className={`flex items-center gap-2 rounded-lg border p-3 text-xs font-bold ${OUTCOME_PRESENTATION[outcome].banner}`}><FiCheckCircle size={16} />{OUTCOME_PRESENTATION[outcome].label}</div>
                       <div><span className="mb-1.5 block text-xs font-bold text-slate-700">Interviewer comments</span><p className="min-h-[72px] whitespace-pre-wrap rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs leading-relaxed text-slate-700">{selected.interviewerComments?.trim() || 'No comments were recorded.'}</p></div>
                       <button type="button" onClick={closeForm} className="w-full rounded-lg border border-slate-200 px-4 py-2.5 text-sm font-bold text-slate-600 hover:bg-slate-100">Close</button>
-                    </>
-                  ) : isInterviewer ? (
-                    <>
-                      <div className="rounded-lg border border-indigo-100 bg-indigo-50 p-3 text-xs text-indigo-700">You are the interviewer for this round. Record the outcome below.</div>
-                      <button type="button" onClick={() => setResponseOpen(true)} className="w-full rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-indigo-700">Move to Next Round</button>
-                      <button type="button" onClick={closeForm} className="w-full rounded-lg px-4 py-2 text-xs font-bold text-slate-500 hover:bg-slate-100">Cancel</button>
                     </>
                   ) : (
                     <>
                       <div className={`rounded-lg border p-3 text-xs ${selected.status === INTERVIEW_STATUS.PENDING ? 'border-blue-100 bg-blue-50 text-blue-700' : 'border-violet-100 bg-violet-50 text-violet-700'}`}>{selected.status === INTERVIEW_STATUS.PENDING ? 'This interview has not been scheduled yet.' : 'Saving will mark this interview as rescheduled.'}</div>
                       <button type="submit" disabled={saving} className="w-full rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60">{saving ? 'Saving...' : selected.status === INTERVIEW_STATUS.PENDING ? 'Confirm Schedule' : 'Confirm Reschedule'}</button>
+                      {/* The assigned interviewer both keeps the slot up to date
+                          and records how the round went, so the verdict sits
+                          below the reschedule action rather than replacing it. */}
+                      {isInterviewer && (
+                        <>
+                          <div className="rounded-lg border border-indigo-100 bg-indigo-50 p-3 text-xs text-indigo-700">You are the interviewer for this round. Record the outcome when it is done.</div>
+                          <button type="button" onClick={() => setResponseOpen(true)} className="w-full rounded-lg border-2 border-indigo-600 px-4 py-2.5 text-sm font-bold text-indigo-700 hover:bg-indigo-50">Submit Response</button>
+                        </>
+                      )}
                       <button type="button" onClick={closeForm} className="w-full rounded-lg px-4 py-2 text-xs font-bold text-slate-500 hover:bg-slate-100">Cancel</button>
                     </>
                   )}
