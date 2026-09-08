@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   buildCalendarDays,
+  groupInterviewsByDay,
   isAssignedInterviewer,
   isInterviewCompleted,
   normalizeInterview,
@@ -69,6 +70,45 @@ describe('interview utilities', () => {
     expect(isAssignedInterviewer({ interviewerId: 1012 }, null)).toBe(false)
     expect(isAssignedInterviewer(null, '1012')).toBe(false)
     expect(isAssignedInterviewer()).toBe(false)
+  })
+
+  describe('groupInterviewsByDay', () => {
+    const OCTOBER = new Date(2026, 9, 1)
+    const rows = [
+      { id: 1, scheduledDate: '2026-10-08T00:00:00', startTime: '11:30:00' },
+      { id: 2, scheduledDate: '2026-10-08', startTime: '09:00' },
+      { id: 3, scheduledDate: '2026-10-02', startTime: '14:00' },
+      { id: 4, scheduledDate: '2026-11-03', startTime: '10:00' },
+      { id: 5, scheduledDate: '', startTime: '10:00' },
+    ]
+
+    it('groups interviews by day in date order', () => {
+      expect(groupInterviewsByDay(rows, OCTOBER).map((day) => day.key)).toEqual(['2026-10-02', '2026-10-08'])
+    })
+
+    it('drops days outside the visible month and rows with no date', () => {
+      const ids = groupInterviewsByDay(rows, OCTOBER).flatMap((day) => day.items.map((item) => item.id))
+      expect(ids).not.toContain(4)
+      expect(ids).not.toContain(5)
+    })
+
+    it('orders the interviews within a day by start time', () => {
+      const [, secondDay] = groupInterviewsByDay(rows, OCTOBER)
+      expect(secondDay.items.map((item) => item.id)).toEqual([2, 1])
+    })
+
+    it('exposes a local date for each group, matching the calendar grid keys', () => {
+      const [firstDay] = groupInterviewsByDay(rows, OCTOBER)
+      expect(firstDay.date.getFullYear()).toBe(2026)
+      expect(firstDay.date.getMonth()).toBe(9)
+      expect(firstDay.date.getDate()).toBe(2)
+    })
+
+    it('returns nothing when the month holds no interviews', () => {
+      expect(groupInterviewsByDay(rows, new Date(2026, 0, 1))).toEqual([])
+      expect(groupInterviewsByDay([], OCTOBER)).toEqual([])
+      expect(groupInterviewsByDay(undefined, OCTOBER)).toEqual([])
+    })
   })
 
   it('normalizes date, time, and user labels', () => {

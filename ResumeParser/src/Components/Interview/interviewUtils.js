@@ -72,6 +72,34 @@ export function buildCalendarDays(monthDate) {
   })
 }
 
+// A seven-column month grid is unreadable at phone widths, so small screens get
+// a day-grouped agenda of the same interviews instead. Only days inside the
+// visible month that actually hold an interview appear, ordered by date and
+// then by start time.
+export function groupInterviewsByDay(interviews = [], monthDate) {
+  const year = monthDate.getFullYear()
+  const month = monthDate.getMonth()
+  const groups = new Map()
+
+  for (const item of interviews) {
+    const key = toDateInput(item?.scheduledDate)
+    if (!key) continue
+    const [itemYear, itemMonth, itemDay] = key.split('-').map(Number)
+    if (itemYear !== year || itemMonth - 1 !== month) continue
+    if (!groups.has(key)) {
+      groups.set(key, { key, date: new Date(itemYear, itemMonth - 1, itemDay), items: [] })
+    }
+    groups.get(key).items.push(item)
+  }
+
+  return [...groups.values()]
+    .sort((a, b) => a.key.localeCompare(b.key))
+    .map((group) => ({
+      ...group,
+      items: [...group.items].sort((a, b) => toTimeInput(a.startTime).localeCompare(toTimeInput(b.startTime))),
+    }))
+}
+
 export function userDisplayName(user = {}) {
   return [user.firstName, user.middleName, user.lastName].filter(Boolean).join(' ') || user.name || `User ${user.id ?? user.userId ?? ''}`.trim()
 }

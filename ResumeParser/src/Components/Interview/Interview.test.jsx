@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import axios from 'axios'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -46,11 +46,18 @@ function mockApi(record) {
     .mockResolvedValueOnce({ data: record })
 }
 
+// Each interview renders twice: in the month grid from sm up, and in the agenda
+// that replaces it on phones. jsdom applies no CSS, so both are in the DOM and
+// an unscoped query matches either. Ask for the month grid by name.
+function calendarEvent(name) {
+  return screen.findByRole('region', { name: /month calendar/i })
+    .then((calendar) => within(calendar).findByRole('button', { name }))
+}
+
 async function openInterview(record) {
   mockApi(record)
   render(<MemoryRouter><Interview /></MemoryRouter>)
-  const event = await screen.findByRole('button', { name: /CID002/ })
-  fireEvent.click(event)
+  fireEvent.click(await calendarEvent(/CID002/))
 }
 
 describe('Interview panel', () => {
@@ -99,7 +106,7 @@ describe('Interview panel', () => {
       .mockResolvedValueOnce({ data: detailRecord })
 
     render(<MemoryRouter><Interview /></MemoryRouter>)
-    fireEvent.click(await screen.findByRole('button', { name: /CID002/ }))
+    fireEvent.click(await calendarEvent(/CID002/))
 
     await waitFor(() => expect(axios.get).toHaveBeenCalledTimes(3))
     expect(screen.getByText(/interview completed/i)).toBeTruthy()
@@ -167,7 +174,7 @@ describe('Interview panel', () => {
       .mockResolvedValueOnce({ data: detailRecord })
 
     render(<MemoryRouter><Interview /></MemoryRouter>)
-    fireEvent.click(await screen.findByRole('button', { name: /CID002/ }))
+    fireEvent.click(await calendarEvent(/CID002/))
 
     await waitFor(() => expect(axios.get).toHaveBeenCalledTimes(3))
     expect(screen.getByText(/interview completed/i)).toBeTruthy()

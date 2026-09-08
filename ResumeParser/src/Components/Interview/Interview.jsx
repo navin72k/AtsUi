@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import axios from 'axios'
 import { FiCalendar, FiCheckCircle, FiChevronLeft, FiChevronRight, FiClock, FiSearch, FiUser, FiX } from 'react-icons/fi'
@@ -8,6 +8,7 @@ import { useAuthGuard } from '../Reuseble/UserAuthGuard'
 import { getAuthSession } from '../Reuseble/authSession'
 import {
   buildCalendarDays,
+  groupInterviewsByDay,
   INTERVIEW_COMPLETED,
   INTERVIEW_STATUS,
   isAssignedInterviewer,
@@ -23,6 +24,14 @@ const EMPTY_FORM = {
   startTime: '',
   endTime: '',
   interviewerId: '',
+}
+
+// The month grid and the small-screen agenda show the same interviews, so they
+// share one colour scale rather than each spelling the status classes out.
+function eventTone(item) {
+  if (isInterviewCompleted(item)) return 'border-emerald-500 bg-emerald-50 text-emerald-800'
+  if (item.status === INTERVIEW_STATUS.RESCHEDULED) return 'border-violet-500 bg-violet-50 text-violet-800'
+  return 'border-blue-500 bg-blue-50 text-blue-800'
 }
 
 function Interview() {
@@ -82,6 +91,31 @@ function Interview() {
     [interviews],
   )
   const calendarDays = useMemo(() => buildCalendarDays(visibleMonth), [visibleMonth])
+  const agendaDays = useMemo(() => groupInterviewsByDay(scheduled, visibleMonth), [scheduled, visibleMonth])
+
+  // Only from xl up is the detail panel a column of its own. On narrower
+  // screens it is stacked below the calendar, so without this a tap on a
+  // pending card or an agenda row looks like it did nothing at all.
+  const detailsRef = useRef(null)
+  const selectedId = selected?.id ?? null
+
+  useEffect(() => {
+    const panel = detailsRef.current
+    if (selectedId == null || !panel) return
+    // matchMedia and scrollIntoView both depend on a layout engine, so neither
+    // exists in a test DOM. Treat their absence as "cannot scroll" rather than
+    // letting the whole panel fail to mount.
+    const matches = (query) => window.matchMedia?.(query).matches ?? false
+    // At xl the panel is a column of its own and already in view.
+    if (matches('(min-width: 1280px)')) return
+    panel.scrollIntoView?.({
+      behavior: matches('(prefers-reduced-motion: reduce)') ? 'auto' : 'smooth',
+      block: 'start',
+    })
+    // Scrolling only helps someone watching the page, so move the keyboard and
+    // screen-reader position too.
+    panel.focus({ preventScroll: true })
+  }, [selectedId])
 
   const populateForm = (item) => {
     setSelected(item)
@@ -217,7 +251,7 @@ function Interview() {
 
       {responseOpen && selected && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">
-          <form onSubmit={submitInterviewerResponse} role="dialog" aria-modal="true" aria-label="Move to next round" className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-5 shadow-xl">
+          <form onSubmit={submitInterviewerResponse} role="dialog" aria-modal="true" aria-label="Move to next round" className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-2xl border border-slate-200 bg-white p-5 shadow-xl">
             <h3 className="text-base font-extrabold text-slate-900">Move to next round</h3>
             <p className="mt-1 text-xs font-semibold text-slate-500">{selected.candidateId} <span className="px-1">•</span> {selected.jobCode} <span className="px-1">•</span> Round {selected.interviewRound}</p>
             <label className="mt-4 block">
@@ -236,7 +270,7 @@ function Interview() {
         <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <div>
             <p className="text-xs font-bold uppercase tracking-[0.18em] text-indigo-600">Recruitment calendar</p>
-            <h1 className="mt-1 text-2xl font-black text-slate-900">Interview Management</h1>
+            <h1 className="mt-1 text-xl font-black text-slate-900 sm:text-2xl">Interview Management</h1>
           </div>
           <div className="flex items-center gap-2">
             <button type="button" onClick={() => setVisibleMonth((value) => new Date(value.getFullYear(), value.getMonth() - 1, 1))} className="rounded-lg border border-slate-200 bg-white p-2 text-slate-600 hover:bg-slate-100" aria-label="Previous month"><FiChevronLeft size={18} /></button>
@@ -248,11 +282,11 @@ function Interview() {
         {loading ? (
           <div className="flex min-h-[520px] items-center justify-center rounded-2xl border border-slate-200 bg-white"><div className="text-center"><div className="mx-auto mb-3 h-8 w-8 animate-spin rounded-full border-4 border-indigo-100 border-t-indigo-600" /><p className="text-sm font-semibold text-slate-500">Loading interview workspace...</p></div></div>
         ) : (
-          <div className={`grid min-h-[680px] overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm ${selected ? 'xl:grid-cols-[310px_minmax(560px,1fr)_330px]' : 'xl:grid-cols-[320px_1fr]'}`}>
-            <aside className="border-b border-slate-200 p-4 xl:border-b-0 xl:border-r">
+          <div className={`grid overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm lg:min-h-[680px] lg:grid-cols-[300px_1fr] ${selected ? 'xl:grid-cols-[310px_minmax(560px,1fr)_330px]' : 'xl:grid-cols-[320px_1fr]'}`}>
+            <aside className="border-b border-slate-200 p-4 lg:border-b-0 lg:border-r">
               <div className="mb-4 flex items-center justify-between"><h2 className="font-extrabold text-slate-900">Pending Interviews</h2><span className="rounded-md bg-indigo-50 px-2 py-1 text-xs font-bold text-indigo-700">{pending.length}</span></div>
               <label className="relative block"><FiSearch className="absolute left-3 top-2.5 text-slate-400" size={16} /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search candidate or job..." className="w-full rounded-lg border border-slate-200 py-2 pl-9 pr-3 text-xs outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100" /></label>
-              <div className="mt-4 max-h-[570px] space-y-3 overflow-y-auto pr-1">
+              <div className="mt-4 max-h-[320px] space-y-3 overflow-y-auto pr-1 lg:max-h-[570px]">
                 {pending.length ? pending.map((item) => (
                   <button key={item.id} type="button" onClick={() => populateForm(item)} className={`w-full rounded-xl border p-3 text-left transition hover:border-indigo-400 hover:bg-indigo-50/30 ${selected?.id === item.id ? 'border-indigo-500 bg-indigo-50/40 ring-1 ring-indigo-100' : 'border-slate-200'}`}>
                     <div className="flex items-start gap-3"><div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-500"><FiUser size={19} /></div><div className="min-w-0 flex-1"><p className="truncate text-sm font-extrabold text-slate-900">{item.candidateId || 'Unknown candidate'}</p><p className="mt-0.5 text-xs font-semibold text-indigo-600">{item.jobCode || 'No job code'}</p><p className="mt-1 text-[11px] text-slate-500">Interview round {item.interviewRound}</p></div><span className="rounded-md bg-indigo-600 px-2 py-1 text-[10px] font-bold text-white">Schedule</span></div>
@@ -261,19 +295,44 @@ function Interview() {
               </div>
             </aside>
 
-            <section className="min-w-0 overflow-x-auto">
-              <div className="min-w-[650px]">
-                <div className="border-b border-slate-200 px-5 py-4"><h2 className="text-lg font-extrabold text-slate-900">{monthLabel}</h2><div className="mt-2 flex gap-4 text-[11px] font-semibold text-slate-500"><span><i className="mr-1 inline-block h-2 w-2 rounded-full bg-blue-500" />Scheduled</span><span><i className="mr-1 inline-block h-2 w-2 rounded-full bg-violet-500" />Rescheduled</span><span><i className="mr-1 inline-block h-2 w-2 rounded-full bg-emerald-500" />Completed</span></div></div>
-                <div className="grid grid-cols-7 border-b border-slate-200 bg-slate-50">{['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((day) => <div key={day} className="px-2 py-3 text-center text-xs font-bold text-slate-600">{day}</div>)}</div>
-                <div className="grid grid-cols-7">{calendarDays.map((day) => {
-                  const dayEvents = scheduled.filter((item) => toDateInput(item.scheduledDate) === day.key)
-                  return <div key={day.key} className={`min-h-24 border-b border-r border-slate-100 p-1.5 ${day.inMonth ? 'bg-white' : 'bg-slate-50/70'}`}><div className={`mb-1 flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold ${day.key === todayKey ? 'bg-indigo-600 text-white' : day.inMonth ? 'text-slate-700' : 'text-slate-300'}`}>{day.date.getDate()}</div><div className="space-y-1">{dayEvents.map((item) => <button key={item.id} type="button" onClick={() => selectScheduledInterview(item)} className={`w-full rounded-md border-l-4 px-1.5 py-1 text-left text-[10px] leading-tight ${isInterviewCompleted(item) ? 'border-emerald-500 bg-emerald-50 text-emerald-800' : item.status === INTERVIEW_STATUS.RESCHEDULED ? 'border-violet-500 bg-violet-50 text-violet-800' : 'border-blue-500 bg-blue-50 text-blue-800'}`}><span className="block font-bold">{toTimeInput(item.startTime) || 'Time pending'}</span><span className="block truncate">{item.candidateId}</span><span className="block truncate opacity-75">{item.jobCode}</span></button>)}</div></div>
-                })}</div>
+            <section className="min-w-0">
+              <div className="border-b border-slate-200 px-4 py-4 sm:px-5"><h2 className="text-lg font-extrabold text-slate-900">{monthLabel}</h2><div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[11px] font-semibold text-slate-500"><span><i className="mr-1 inline-block h-2 w-2 rounded-full bg-blue-500" />Scheduled</span><span><i className="mr-1 inline-block h-2 w-2 rounded-full bg-violet-500" />Rescheduled</span><span><i className="mr-1 inline-block h-2 w-2 rounded-full bg-emerald-500" />Completed</span></div></div>
+
+              {/* Phones get a day-grouped agenda. A seven-column month needs far
+                  more width than a phone has, and squeezing it into a sideways
+                  scroller made every event a two-axis hunt. */}
+              <div role="region" aria-label="Interview agenda" className="divide-y divide-slate-100 sm:hidden">
+                {agendaDays.length ? agendaDays.map((day) => (
+                  <div key={day.key} className="px-4 py-3">
+                    <p className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                      {day.date.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}
+                      {day.key === todayKey && <span className="rounded-md bg-indigo-600 px-1.5 py-0.5 text-[10px] font-bold normal-case tracking-normal text-white">Today</span>}
+                    </p>
+                    <div className="mt-2 space-y-2">
+                      {day.items.map((item) => (
+                        <button key={item.id} type="button" onClick={() => selectScheduledInterview(item)} className={`flex w-full items-center gap-3 rounded-lg border-l-4 px-3 py-2.5 text-left ${eventTone(item)}`}>
+                          <span className="w-14 shrink-0 text-xs font-bold">{toTimeInput(item.startTime) || '--:--'}</span>
+                          <span className="min-w-0 flex-1"><span className="block truncate text-xs font-bold">{item.candidateId || 'Unknown candidate'}</span><span className="block truncate text-[11px] opacity-75">{item.jobCode || 'No job code'}</span></span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )) : <div className="px-4 py-12 text-center text-xs text-slate-500">No interviews scheduled in {monthLabel}.</div>}
+              </div>
+
+              <div role="region" aria-label="Month calendar" className="hidden overflow-x-auto sm:block">
+                <div className="min-w-[650px]">
+                  <div className="grid grid-cols-7 border-b border-slate-200 bg-slate-50">{['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((day) => <div key={day} className="px-2 py-3 text-center text-xs font-bold text-slate-600">{day}</div>)}</div>
+                  <div className="grid grid-cols-7">{calendarDays.map((day) => {
+                    const dayEvents = scheduled.filter((item) => toDateInput(item.scheduledDate) === day.key)
+                    return <div key={day.key} className={`min-h-24 border-b border-r border-slate-100 p-1.5 ${day.inMonth ? 'bg-white' : 'bg-slate-50/70'}`}><div className={`mb-1 flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold ${day.key === todayKey ? 'bg-indigo-600 text-white' : day.inMonth ? 'text-slate-700' : 'text-slate-300'}`}>{day.date.getDate()}</div><div className="space-y-1">{dayEvents.map((item) => <button key={item.id} type="button" onClick={() => selectScheduledInterview(item)} className={`w-full rounded-md border-l-4 px-1.5 py-1 text-left text-[10px] leading-tight ${eventTone(item)}`}><span className="block font-bold">{toTimeInput(item.startTime) || 'Time pending'}</span><span className="block truncate">{item.candidateId}</span><span className="block truncate opacity-75">{item.jobCode}</span></button>)}</div></div>
+                  })}</div>
+                </div>
               </div>
             </section>
 
             {selected && (
-              <aside className="border-t border-slate-200 bg-white p-5 xl:border-l xl:border-t-0">
+              <aside ref={detailsRef} tabIndex={-1} aria-label="Interview details" className="scroll-mt-4 border-t border-slate-200 bg-white p-5 focus:outline-none lg:col-span-2 xl:col-span-1 xl:border-l xl:border-t-0">
                 <div className="mb-5 flex items-start justify-between"><div><p className="text-lg font-extrabold text-slate-900">{selected.candidateId}</p><p className="mt-1 text-xs font-semibold text-slate-500">{selected.jobCode} <span className="px-1">•</span> Round {selected.interviewRound}</p></div><button type="button" onClick={closeForm} className="rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700" aria-label="Close schedule panel"><FiX size={18} /></button></div>
                 {/* A completed interview keeps the same layout so the details stay
                     familiar, but every field is disabled and the actions are
