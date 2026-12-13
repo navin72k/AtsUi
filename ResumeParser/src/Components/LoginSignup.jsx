@@ -28,7 +28,7 @@ function LoginSignup(){
     const handelSubmit = () => {
         if (email === '' || password === '') return  // ✅ validate first
     
-        const authUrl = ServerConfig.api.endpoints.auth
+        const authUrl = ServerConfig.api.baseURL+ ServerConfig.api.endpoints.auth
     
         axios.post(authUrl, LoginPayload, {
             headers: { 'X-Is-Authority': isAuthority ? 'Y' : 'N' }
